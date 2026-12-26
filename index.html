@@ -22,6 +22,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111625;--card:#1b2236;--fg:#e8ebf5;--muted:#a3abc4;--line:#323b56;--accent:#8ea2ff;--on:#0e1430;--ok:#7fd8ae;--okbg:#153a2c;--warn:#ffcd72;--warnbg:#44320f;--bad:#ff9ea6;--badbg:#4a1d24;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#111625;--card:#1b2236;--fg:#e8ebf5;--muted:#a3abc4;--line:#323b56;--accent:#8ea2ff;--on:#0e1430;--ok:#7fd8ae;--okbg:#153a2c;--warn:#ffcd72;--warnbg:#44320f;--bad:#ff9ea6;--badbg:#4a1d24;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{background:var(--bg);color:var(--fg);font:16px/1.5 Rubik,system-ui,sans-serif;direction:rtl}
 main{max-width:640px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -65,9 +66,57 @@ input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--lin
 .row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
 .formbtns{display:flex;gap:8px;margin-top:16px}
 .backup{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+.backup h2{font-size:16px;margin:0 0 4px;color:var(--fg)}
+#lock{max-width:440px;padding-block-start:48px}
+.wide{width:100%;margin-top:12px;padding:12px}
+#lmsg{min-height:1.5em;font-weight:500;margin-top:14px}
+#codeShow{font-size:21px;font-weight:700;letter-spacing:1px;text-align:center;background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:18px 8px;margin:16px 0 0;user-select:all;-webkit-user-select:all}
+.check{display:flex;align-items:center;gap:10px;font-size:16px;margin-top:18px}.check input{width:22px;height:22px;flex:none}
 #msg{min-height:1.5em;color:var(--muted);font-size:14px;margin:12px 0 0}
 </style>
-<main>
+<main id="lock" hidden>
+  <section data-view="newpw">
+    <h1 id="npTitle">הגנה בסיסמה</h1>
+    <p class="meta" id="npText"></p>
+    <form id="npForm">
+      <input type="text" name="username" autocomplete="username" value="התווים שלי" hidden>
+      <label for="np1">סיסמה חדשה (לפחות 6 תווים)<input id="np1" type="password" autocomplete="new-password" minlength="6" required dir="ltr"></label>
+      <label for="np2">אותה סיסמה שוב<input id="np2" type="password" autocomplete="new-password" minlength="6" required dir="ltr"></label>
+      <div class="formbtns"><button class="primary" type="submit">שמירת הסיסמה</button><button type="button" id="npSkip">לא עכשיו</button></div>
+    </form>
+  </section>
+  <section data-view="login">
+    <h1>התווים שלי</h1>
+    <p class="meta" id="lgText"></p>
+    <button class="primary wide" id="lgBio" type="button">כניסה ביומטרית</button>
+    <form id="lgForm">
+      <input type="text" name="username" autocomplete="username" value="התווים שלי" hidden>
+      <label for="lgPw">סיסמה<input id="lgPw" type="password" autocomplete="current-password" required dir="ltr"></label>
+      <div class="formbtns"><button class="primary" type="submit">כניסה</button><button type="button" id="lgForgot">שכחתי סיסמה</button><button type="button" id="lgCancel">ביטול</button></div>
+    </form>
+  </section>
+  <section data-view="recover">
+    <h1>שחזור סיסמה</h1>
+    <p class="meta">הזינו את קוד השחזור שקיבלתם כשהגדרתם את הסיסמה. אחרי האימות תבחרו סיסמה חדשה, והתווים יישארו.</p>
+    <form id="rcForm">
+      <label for="rcIn">קוד שחזור<input id="rcIn" autocomplete="off" autocapitalize="characters" spellcheck="false" required dir="ltr"></label>
+      <div class="formbtns"><button class="primary" type="submit">אימות</button><button type="button" id="rcBack">חזרה</button></div>
+    </form>
+    <div class="backup"><p>אין לכם גם את קוד השחזור? התווים מוצפנים ואי אפשר לפתוח אותם בלעדיו. אפשר למחוק הכול, להתחיל מחדש ולשחזר מקובץ גיבוי אם שמרתם.</p>
+    <button type="button" class="danger" id="wipe">מחיקת כל התווים והתחלה מחדש</button></div>
+  </section>
+  <section data-view="code">
+    <h1>קוד השחזור שלכם</h1>
+    <p class="meta">זו הדרך להיכנס אם תשכחו את הסיסמה. הקוד מוצג רק עכשיו. רשמו אותו או שמרו אותו מחוץ לאפליקציה.</p>
+    <p id="codeShow" dir="ltr"></p>
+    <button type="button" id="codeCopy" class="wide">העתקת הקוד</button>
+    <label class="check" for="codeOk"><input type="checkbox" id="codeOk"> שמרתי את הקוד במקום בטוח</label>
+    <div class="formbtns"><button type="button" class="primary" id="codeDone" disabled>המשך</button></div>
+  </section>
+  <p id="lmsg" role="status"></p>
+</main>
+
+<main id="app" hidden>
   <header><h1>התווים שלי</h1><button class="primary" id="add" disabled>הוספת תו</button></header>
   <p id="summary">טוען את התווים…</p>
   <div id="alert" class="banner" hidden></div>
@@ -78,7 +127,9 @@ input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--lin
   </nav>
   <div id="list"></div>
   <p id="msg" role="status"></p>
-  <section class="backup"><p>המידע נשמר רק בדפדפן של המכשיר הזה ולא נשלח לשום שרת. אם תמחקו את נתוני האתר או תחליפו מכשיר, התווים יימחקו, ולכן כדאי לשמור גיבוי מדי פעם.</p>
+  <section class="backup" id="sec"><h2>כניסה ואבטחה</h2><p id="secText"></p>
+  <div class="actions"><button id="secOn">הגדרת סיסמה</button><button id="secLock">נעילה עכשיו</button><button id="secBio"></button><button id="secPw">שינוי סיסמה</button><button id="secCode">קוד שחזור חדש</button><button id="secOff" class="danger">ביטול הסיסמה</button></div></section>
+  <section class="backup"><h2>גיבוי</h2><p>המידע נשמר רק בדפדפן של המכשיר הזה ולא נשלח לשום שרת. אם תמחקו את נתוני האתר או תחליפו מכשיר, התווים יימחקו, ולכן כדאי לשמור גיבוי מדי פעם. קובץ הגיבוי אינו מוצפן והקודים גלויים בו, אז שמרו אותו במקום פרטי.</p>
   <div class="actions"><button id="export" disabled>שמירת גיבוי</button><button id="import">שחזור מגיבוי</button><input id="file" type="file" accept=".json,application/json" hidden></div></section>
 </main>
 
@@ -1401,6 +1452,7 @@ window.__C128=(function(){
   let items = [], tab = 'active', editing = null, confirming = null, store = null, downloads = null;
 
   const todayNum = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; };
+  const localDate = () => new Date(todayNum() * 864e5).toISOString().slice(0, 10);
   const dayNum = s => Date.parse(s + 'T00:00:00Z') / 864e5;
   const fmt = s => s ? s.split('-').reverse().join('.') : '';
   const money = n => '₪' + Number(n).toLocaleString('he-IL', {maximumFractionDigits: 2});
@@ -1520,7 +1572,7 @@ window.__C128=(function(){
     const code = codeFor.code.trim();
     $('fbar').setAttribute('aria-pressed', codeFmt === 'bar'); $('fqr').setAttribute('aria-pressed', codeFmt === 'qr');
     $('bc').style.display = codeFmt === 'bar' ? '' : 'none'; $('qr').style.display = codeFmt === 'qr' ? '' : 'none';
-    $('codetxt').textContent = code;
+    $('codetxt').textContent = code; $('bc').replaceChildren(); $('qr').replaceChildren(); $('codebox').hidden = false;
     try {
       if (codeFmt === 'bar') {
         const mods = window.__C128(code), quiet = 10, total = mods.reduce((a, m) => a + m[1], 0) + quiet * 2;
@@ -1528,12 +1580,12 @@ window.__C128=(function(){
         for (const [bar, w] of mods) { if (bar) rects += `<rect x="${x}" y="0" width="${w}" height="100" fill="#000"/>`; x += w; }
         $('bc').setAttribute('viewBox', `0 0 ${total} 100`); $('bc').setAttribute('width', total * 2); $('bc').innerHTML = rects;
       } else {
-        const m = window.__QR(code), n = m.length, q = 4;
+        const m = window.__QR(unescape(encodeURIComponent(code))), n = m.length, q = 4;
         let rects = '';
         m.forEach((row, y) => row.forEach((d, x) => { if (d) rects += `<rect x="${x + q}" y="${y + q}" width="1.02" height="1.02" fill="#000"/>`; }));
         $('qr').innerHTML = `<svg viewBox="0 0 ${n + q * 2} ${n + q * 2}" width="260" style="max-width:100%;height:auto;background:#fff" shape-rendering="crispEdges">${rects}</svg>`;
       }
-    } catch { $('codetxt').textContent = code + ' (לא ניתן להציג כאן ברקוד)'; }
+    } catch { $('codebox').hidden = true; $('codetxt').textContent = code + (codeFmt === 'bar' ? ' (אי אפשר ליצור ברקוד מהקוד הזה, נסו QR)' : ' (אי אפשר ליצור QR מהקוד הזה)'); }
   }
   function showCode(v) { codeFor = v; $('ctitle').textContent = v.store; drawCode(); $('cdlg').showModal(); }
   $('fbar').onclick = () => { codeFmt = 'bar'; drawCode(); };
@@ -1545,7 +1597,7 @@ window.__C128=(function(){
   $('bform').onsubmit = async e => {
     e.preventDefault();
     const n = Number($('bamt').value);
-    if (await write(balFor.id, {...balFor, remaining: n, checkedAt: new Date().toISOString().slice(0, 10), used: n === 0 ? true : balFor.used})) $('bdlg').close();
+    if (await write(balFor.id, {...balFor, remaining: n, checkedAt: localDate(), used: n === 0 ? true : balFor.used})) $('bdlg').close();
   };
   $('add').onclick = () => open(null);
   $('cancel').onclick = () => $('dlg').close();
@@ -1556,7 +1608,7 @@ window.__C128=(function(){
     for (const k of ['store', 'received', 'expiry', 'code', 'note']) v[k] = $(k).value.trim();
     v.amount = $('amount').value === '' ? '' : Number($('amount').value);
     const rem = $('remaining').value === '' ? '' : Number($('remaining').value);
-    if (rem !== (hasNum(v.remaining) ? Number(v.remaining) : '')) v.checkedAt = new Date().toISOString().slice(0, 10);
+    if (rem !== (hasNum(v.remaining) ? Number(v.remaining) : '')) v.checkedAt = localDate();
     v.remaining = rem;
     v.remind = Number($('remind').value);
     const id = editing?.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1573,15 +1625,243 @@ window.__C128=(function(){
   }
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 
-  let canSave = true;
-  const KEY = 'vouchers-local';
-  try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch { items = []; }
-  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { canSave = false; say('לא ניתן לשמור במכשיר הזה (ייתכן שהדפדפן במצב פרטי).'); } render(); };
+  // ---- storage and lock ----
+  // Without a password: plain JSON in KEY. With one: vouchers are AES-GCM encrypted in DATA with a random key,
+  // and VAULT holds that key wrapped separately by the password, the recovery code and (optionally) a passkey.
+  const KEY = 'vouchers-local', VAULT = 'vouchers-vault', DATA = 'vouchers-data', SKIP = 'vouchers-nolock';
+  const ITER = 600000, AUTOLOCK = 5 * 60e3;
+  let vault = null, raw = null, dk = null, stale = false, hiddenAt = 0, gateNext = null, bioPending = null;
+  const canLock = !!(window.isSecureContext && window.crypto?.subtle);
+  const enc = s => new TextEncoder().encode(s), dec = b => new TextDecoder().decode(b);
+  const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const big = b => { let s = ''; b = new Uint8Array(b); for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+  const aes = b => crypto.subtle.importKey('raw', b, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  async function seal(key, bytes) { const iv = rnd(12); return {iv: b64(iv), ct: big(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, bytes))}; }
+  async function unseal(key, box) { return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(box.iv)}, key, unb64(box.ct))); }
+  async function secretKey(secret, salt, iterations) {
+    const base = await crypto.subtle.importKey('raw', enc(secret.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name: 'PBKDF2', hash: 'SHA-256', salt, iterations}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  }
+  async function bioKey(secret) {
+    const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc('vouchers-bio')}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+  }
+  async function wrap(secret, key) { const salt = rnd(16); return {salt: b64(salt), iter: ITER, ...await seal(await secretKey(secret, salt, ITER), key)}; }
+  const unwrap = async (secret, w) => unseal(await secretKey(secret, unb64(w.salt), w.iter), w);
+  const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const newCode = () => [...rnd(20)].map(b => ABC[b & 31]).join('');
+  const cleanCode = s => s.toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+  const readJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const saveVault = v => { localStorage.setItem(VAULT, JSON.stringify(v)); vault = v; };
+
+  let queue = Promise.resolve();
+  const enqueue = fn => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+  const commit = change => enqueue(async () => {
+    if (vault && !dk) throw new Error('locked');
+    const next = change(items);
+    if (vault) localStorage.setItem(DATA, JSON.stringify(await seal(dk, enc(JSON.stringify(next)))));
+    else localStorage.setItem(KEY, JSON.stringify(next));
+    if (vault && !dk) return;
+    items = next; render();
+  });
   store = {
-    set: async (id, d) => { items = [...items.filter(x => x.id !== id), {...d, id}]; persist(); },
-    del: async id => { items = items.filter(x => x.id !== id); persist(); }
+    set: (id, d) => commit(list => [...list.filter(x => x.id !== id), {...d, id}]),
+    del: id => commit(list => list.filter(x => x.id !== id))
   };
-  $('add').disabled = false; render();
+
+  const lsay = t => $('lmsg').textContent = t;
+  function view(name) {
+    $('app').hidden = true; $('lock').hidden = false; lsay('');
+    document.querySelectorAll('#lock [data-view]').forEach(s => s.hidden = s.dataset.view !== name);
+    for (const id of ['np1', 'np2', 'lgPw', 'rcIn']) $(id).value = '';
+    if (name !== 'code') $('codeShow').textContent = '';
+    window.scrollTo(0, 0);
+  }
+  function showApp() {
+    if (stale && vault) return lock();
+    stale = false; gateNext = null; view(''); $('lock').hidden = true; $('app').hidden = false;
+    renderSec(); render();
+  }
+  function showLogin(text) {
+    view('login'); $('lgText').textContent = text;
+    $('lgBio').hidden = !vault.bio; $('lgCancel').hidden = !gateNext;
+  }
+  function lock() {
+    raw = dk = null; items = []; stale = false; gateNext = null; editing = codeFor = balFor = bioPending = null; confirming = null;
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    $('form').reset(); $('bform').reset(); $('bc').replaceChildren(); $('qr').replaceChildren();
+    for (const id of ['codetxt', 'ctitle', 'btitle', 'msg']) $(id).textContent = '';
+    render(); showLogin('הזינו את הסיסמה כדי לראות את התווים.');
+  }
+  async function readItems(key) {
+    const box = readJSON(DATA);
+    if (!box) throw new Error('data');
+    const list = JSON.parse(dec(await unseal(key, box)));
+    if (!Array.isArray(list)) throw new Error('data');
+    return list;
+  }
+  // Called with the unwrapped data key, after any successful identification.
+  async function entered(key, next) {
+    const k = await aes(key);
+    try { const list = await readItems(k); raw = key; dk = k; items = list; }
+    catch { lsay('האימות הצליח, אבל נתוני התווים במכשיר פגומים. אפשר למחוק ולשחזר מגיבוי דרך "שכחתי סיסמה".'); return; }
+    localStorage.removeItem(KEY);
+    const go = next || gateNext; gateNext = null; stale = false;
+    go ? go() : showApp();
+  }
+  const gate = (text, next) => { gateNext = next; showLogin(text); };
+
+  async function busy(form, fn) {
+    const bs = form.querySelectorAll('button'); bs.forEach(b => b.disabled = true);
+    try { await fn(); } finally { bs.forEach(b => b.disabled = false); }
+  }
+  let onNewPw = null;
+  function askNewPw(title, text, skip, fn) {
+    view('newpw'); $('npTitle').textContent = title; $('npText').textContent = text;
+    $('npSkip').hidden = !skip; $('npSkip').textContent = skip === 'first' ? 'לא עכשיו' : 'ביטול'; onNewPw = fn;
+  }
+  function showRecovery(code) {
+    view('code'); $('codeShow').textContent = code.match(/.{4}/g).join('-'); $('codeOk').checked = false; $('codeDone').disabled = true;
+  }
+  const enableLock = pw => enqueue(async () => {
+    const key = rnd(32), k = await aes(key), code = newCode();
+    const v = {v: 1, pw: await wrap(pw, key), rec: await wrap(code, key)};
+    try {
+      localStorage.setItem(DATA, JSON.stringify(await seal(k, enc(JSON.stringify(items)))));
+      if (JSON.stringify(await readItems(k)) !== JSON.stringify(items)) throw new Error('verify');
+      saveVault(v);
+    } catch (e) { try { localStorage.removeItem(VAULT); localStorage.removeItem(DATA); } catch {} vault = null; throw e; }
+    raw = key; dk = k; localStorage.removeItem(KEY); localStorage.removeItem(SKIP);
+    return code;
+  });
+  const startSetup = first => askNewPw('הגנה בסיסמה', 'התווים יוצפנו במכשיר, והאפליקציה תבקש סיסמה בכל כניסה. מיד אחר כך תקבלו קוד שחזור למקרה שתשכחו אותה.', first ? 'first' : 'cancel',
+    async pw => showRecovery(await enableLock(pw)));
+  const resetPw = () => askNewPw('סיסמה חדשה', 'בסיום תקבלו קוד שחזור חדש, והקוד הקודם יפסיק לעבוד.', null, async pw => {
+    const code = newCode(); saveVault({...vault, pw: await wrap(pw, raw), rec: await wrap(code, raw)}); showRecovery(code);
+  });
+  $('npForm').onsubmit = e => {
+    e.preventDefault(); const pw = $('np1').value;
+    if (pw !== $('np2').value) { lsay('הסיסמאות לא זהות. נסו שוב.'); return; }
+    lsay('שומר…');
+    busy(e.target, async () => { try { await onNewPw(pw); } catch { lsay('השמירה נכשלה ושום דבר לא השתנה. נסו שוב.'); } });
+  };
+  $('npSkip').onclick = () => { if (!vault) try { localStorage.setItem(SKIP, '1'); } catch {} showApp(); };
+  $('lgForm').onsubmit = e => {
+    e.preventDefault(); const pw = $('lgPw').value; lsay('בודק…');
+    busy(e.target, async () => {
+      let key; try { key = await unwrap(pw, vault.pw); } catch { lsay('הסיסמה לא נכונה.'); $('lgPw').select(); return; }
+      await entered(key);
+    });
+  };
+  $('lgForgot').onclick = () => { wipeArmed = false; $('wipe').textContent = WIPE; view('recover'); };
+  $('lgCancel').onclick = () => showApp();
+  $('rcBack').onclick = () => showLogin('הזינו את הסיסמה.');
+  $('rcForm').onsubmit = e => {
+    e.preventDefault(); const code = cleanCode($('rcIn').value); lsay('בודק…');
+    busy(e.target, async () => {
+      let key; try { key = await unwrap(code, vault.rec); } catch { lsay('קוד השחזור לא נכון. בדקו שהעתקתם את כל 20 התווים.'); return; }
+      await entered(key, resetPw);
+    });
+  };
+  const WIPE = $('wipe').textContent; let wipeArmed = false;
+  $('wipe').onclick = () => {
+    if (!wipeArmed) { wipeArmed = true; $('wipe').textContent = 'ללחוץ שוב למחיקה סופית של כל התווים'; return; }
+    for (const k of [VAULT, DATA, KEY, SKIP]) localStorage.removeItem(k);
+    location.reload();
+  };
+  $('codeOk').onchange = () => $('codeDone').disabled = !$('codeOk').checked;
+  $('codeCopy').onclick = async () => { try { await navigator.clipboard.writeText($('codeShow').textContent); lsay('הקוד הועתק. הדביקו אותו במקום בטוח מחוץ לאפליקציה.'); } catch { lsay('לא הצלחנו להעתיק. רשמו את הקוד ידנית.'); } };
+  $('codeDone').onclick = () => showApp();
+
+  // Biometrics: a passkey on this device whose PRF output unwraps the data key.
+  async function bioSecret(id, salt) {
+    const c = await navigator.credentials.get({publicKey: {challenge: rnd(32), userVerification: 'required', timeout: 60000,
+      allowCredentials: [{type: 'public-key', id, transports: ['internal']}], extensions: {prf: {eval: {first: salt}}}}});
+    const r = c.getClientExtensionResults().prf?.results?.first;
+    if (!r) throw new Error('noprf');
+    return new Uint8Array(r);
+  }
+  async function bioOn() {
+    try {
+      let secret;
+      if (!bioPending) {
+        if (!window.PublicKeyCredential || !await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) throw new Error('noprf');
+        const salt = rnd(32);
+        const c = await navigator.credentials.create({publicKey: {challenge: rnd(32), rp: {name: 'התווים שלי'}, user: {id: rnd(16), name: 'התווים שלי', displayName: 'התווים שלי'},
+          pubKeyCredParams: [{type: 'public-key', alg: -7}, {type: 'public-key', alg: -257}], timeout: 60000,
+          authenticatorSelection: {authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required'}, extensions: {prf: {eval: {first: salt}}}}});
+        const prf = c.getClientExtensionResults().prf;
+        if (!prf?.enabled && !prf?.results?.first) throw new Error('noprf');
+        bioPending = {id: new Uint8Array(c.rawId), salt};
+        if (prf.results?.first) secret = new Uint8Array(prf.results.first);
+      }
+      const p = bioPending;
+      secret ||= await bioSecret(p.id, p.salt);
+      if (!raw) return;
+      saveVault({...vault, bio: {id: b64(p.id), salt: b64(p.salt), ...await seal(await bioKey(secret), raw)}});
+      bioPending = null; say('הכניסה הביומטרית הופעלה.');
+    } catch (e) {
+      if (e.message === 'noprf') { bioPending = null; say('המכשיר או הדפדפן הזה לא תומכים בכניסה ביומטרית מאובטחת. אפשר להמשיך עם הסיסמה.'); }
+      else say(bioPending ? 'נשאר אימות אחד. לחצו שוב על "הפעלת כניסה ביומטרית".' : 'הכניסה הביומטרית לא הופעלה. אפשר לנסות שוב.');
+    }
+    renderSec();
+  }
+  $('lgBio').onclick = async () => {
+    lsay(''); $('lgBio').disabled = true;
+    try { const b = vault.bio; await entered(await unseal(await bioKey(await bioSecret(unb64(b.id), unb64(b.salt))), b)); }
+    catch { lsay('הזיהוי לא הושלם. נסו שוב או הזינו סיסמה.'); }
+    $('lgBio').disabled = false;
+  };
+
+  function renderSec() {
+    const on = !!vault;
+    $('secText').textContent = !canLock ? 'כדי להגדיר סיסמה צריך לפתוח את האפליקציה בכתובת שמתחילה ב-https.'
+      : on ? 'התווים מוצפנים במכשיר. האפליקציה ננעלת בכל סגירה ואחרי 5 דקות ברקע.' : 'אין כרגע סיסמה. כל מי שפותח את האפליקציה במכשיר רואה את התווים.';
+    $('secOn').hidden = on || !canLock;
+    for (const id of ['secLock', 'secBio', 'secPw', 'secCode', 'secOff']) $(id).hidden = !on;
+    $('secBio').textContent = vault?.bio ? 'כיבוי כניסה ביומטרית' : 'הפעלת כניסה ביומטרית';
+  }
+  $('secOn').onclick = () => startSetup(false);
+  $('secLock').onclick = lock;
+  $('secBio').onclick = async () => {
+    if (!vault.bio) { $('secBio').disabled = true; await bioOn(); $('secBio').disabled = false; return; }
+    const {bio, ...rest} = vault;
+    try { saveVault(rest); say('הכניסה הביומטרית כבויה. אפשר למחוק גם את מפתח הגישה (passkey) מהגדרות הסיסמאות בטלפון.'); } catch { say('השמירה נכשלה. נסו שוב.'); }
+    renderSec();
+  };
+  $('secPw').onclick = () => gate('כדי לשנות סיסמה, הזדהו קודם.', () => askNewPw('שינוי סיסמה', 'קוד השחזור הקיים ימשיך לעבוד.', 'cancel', async pw => {
+    saveVault({...vault, pw: await wrap(pw, raw)}); showApp(); say('הסיסמה שונתה.');
+  }));
+  $('secCode').onclick = () => gate('כדי לקבל קוד שחזור חדש, הזדהו קודם. הקוד הקודם יפסיק לעבוד.', async () => {
+    try { const code = newCode(); saveVault({...vault, rec: await wrap(code, raw)}); showRecovery(code); }
+    catch { showApp(); say('השמירה נכשלה, והקוד הקודם עדיין בתוקף.'); }
+  });
+  $('secOff').onclick = () => gate('כדי לבטל את הסיסמה, הזדהו קודם. התווים יישמרו בלי הצפנה.', () => enqueue(async () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(items)); localStorage.setItem(SKIP, '1');
+      localStorage.removeItem(VAULT); localStorage.removeItem(DATA); vault = raw = dk = null;
+      showApp(); say('הסיסמה בוטלה.');
+    } catch { showApp(); say('הביטול נכשל, והסיסמה עדיין פעילה.'); }
+  }));
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (!vault || !dk || !hiddenAt || Date.now() - hiddenAt < AUTOLOCK) return;
+    // Mid-way through choosing a password or saving the code: finish that first, then lock.
+    if (!$('lock').hidden && !gateNext) stale = true; else lock();
+  });
+  addEventListener('storage', async e => {
+    if (e.key === null || e.key === VAULT) { location.reload(); return; }
+    if (e.key === KEY && !vault) { items = readJSON(KEY) || []; render(); }
+    if (e.key === DATA && dk) { try { const l = await readItems(dk); if (dk) { items = l; render(); } } catch {} }
+  });
+
+  $('add').disabled = false;
+  if (localStorageHas(VAULT)) { vault = readJSON(VAULT); lock(); }
+  else { items = readJSON(KEY) || []; canLock && !localStorageHas(SKIP) ? startSetup(true) : showApp(); }
+  function localStorageHas(k) { try { return localStorage.getItem(k) !== null; } catch { return false; } }
 
   if (!window.claude) {
     downloads = { save: async ({filename, data}) => {
@@ -1605,8 +1885,10 @@ window.__C128=(function(){
       const data = JSON.parse(await f.text());
       const ok = Array.isArray(data) ? data.filter(v => v && typeof v.id === 'string' && typeof v.store === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.expiry)) : [];
       if (!ok.length) throw 0;
+      for (const v of ok) if (v.code != null) v.code = String(v.code);
       const ids = new Set(ok.map(v => v.id));
-      items = [...items.filter(v => !ids.has(v.id)), ...ok]; persist(); say('שוחזרו ' + ok.length + ' תווים.');
+      try { await commit(list => [...list.filter(v => !ids.has(v.id)), ...ok]); } catch { say('השחזור נכשל: לא ניתן לשמור במכשיר הזה.'); return; }
+      say('שוחזרו ' + ok.length + ' תווים.');
     } catch { say('הקובץ לא נראה כמו גיבוי תקין.'); }
   };
 })();
