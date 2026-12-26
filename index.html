@@ -15,75 +15,126 @@
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}</style>
 </head>
 <body>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
 <style>
-/* layout: header, summary line, tabs, list of tear-off tickets, bottom-sheet form */
-:root{--bg:#eef1f6;--card:#fff;--fg:#17203a;--muted:#5b6580;--line:#d3d9e6;--accent:#2745c4;--on:#fff;--ok:#17724c;--okbg:#dcf1e6;--warn:#8a5200;--warnbg:#ffecc7;--bad:#ad2633;--badbg:#fbe0e2}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111625;--card:#1b2236;--fg:#e8ebf5;--muted:#a3abc4;--line:#323b56;--accent:#8ea2ff;--on:#0e1430;--ok:#7fd8ae;--okbg:#153a2c;--warn:#ffcd72;--warnbg:#44320f;--bad:#ff9ea6;--badbg:#4a1d24;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#111625;--card:#1b2236;--fg:#e8ebf5;--muted:#a3abc4;--line:#323b56;--accent:#8ea2ff;--on:#0e1430;--ok:#7fd8ae;--okbg:#153a2c;--warn:#ffcd72;--warnbg:#44320f;--bad:#ff9ea6;--badbg:#4a1d24;color-scheme:dark}
+/* Built around the app icon: a ticket on cobalt. Tickets carry the colour, everything around them stays quiet. */
+:root{--cobalt:#2745c4;--bg:#e9edf9;--card:#fff;--fg:#141b3c;--muted:#535d80;--line:#c9d1e8;--field:#f3f5fc;--accent:#2745c4;--on:#fff;--amber:#ffc53d;--amberfg:#372400;--bad:#ab2036;--spent:#6a728c;
+--bars:linear-gradient(90deg,#000 0 6px,#0000 6px 9px,#000 9px 11px,#0000 11px 15px,#000 15px 22px,#0000 22px 25px,#000 25px 27px,#0000 27px 31px,#000 31px 36px,#0000 36px 39px,#000 39px 41px,#0000 41px 44px,#000 44px 52px,#0000 52px 56px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1432;--card:#1a2147;--fg:#edf0fc;--muted:#aab3d6;--line:#36407a;--field:#121839;--accent:#a3b4ff;--on:#0e1432;--bad:#ff9dab;--spent:#4d5578;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1432;--card:#1a2147;--fg:#edf0fc;--muted:#aab3d6;--line:#36407a;--field:#121839;--accent:#a3b4ff;--on:#0e1432;--bad:#ff9dab;--spent:#4d5578;color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{background:var(--bg);color:var(--fg);font:16px/1.5 Rubik,system-ui,sans-serif;direction:rtl}
-main{max-width:640px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-h1{font-size:28px;margin:0}
+html{background:var(--bg)}html.locked,html.locked body{background:var(--cobalt)}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 Rubik,system-ui,sans-serif;direction:rtl;-webkit-tap-highlight-color:transparent}
 button,input,textarea,select{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:500}
+h1,h2{line-height:1.2;text-wrap:balance}
+svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button,a.linkbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 16px;font-size:15px;font-weight:500;text-decoration:none;touch-action:manipulation}
+button:active,a.linkbtn:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
 button.danger{color:var(--bad)}
+button.link{border-color:transparent;background:none;color:var(--accent);padding-inline:8px}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#summary{color:var(--muted);margin:8px 0 16px}
-#summary b{color:var(--fg);font-variant-numeric:tabular-nums}
-.banner{padding:12px 14px;border-radius:10px;background:var(--warnbg);color:var(--warn);margin-bottom:12px;font-weight:500}
-nav{display:flex;gap:8px;margin-bottom:14px}
-nav button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-#list{display:flex;flex-direction:column;gap:12px}
-.ticket{display:flex;background:var(--card);border-radius:12px;border:1px solid var(--line)}
-.stub{width:92px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-inline-end:2px dashed var(--line);border-radius:0 11px 11px 0;background:var(--okbg);color:var(--ok);padding:8px}
-.stub strong{font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
-.stub span{font-size:13px}
-.soon .stub{background:var(--warnbg);color:var(--warn)}
-.expired .stub{background:var(--badbg);color:var(--bad)}
-.used .stub{background:transparent;color:var(--muted)}
-.body{padding:12px 14px;min-width:0;flex:1}
-.top{display:flex;justify-content:space-between;gap:8px;font-size:18px;font-weight:700;overflow-wrap:anywhere}
+label{display:block;font-size:14px;font-weight:500;margin-top:14px}
+input,textarea,select{width:100%;min-height:46px;margin-top:4px;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px;font-weight:400}
 .meta{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
-.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.actions button{font-size:14px;padding:5px 10px}
-.empty{text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:12px;padding:36px 16px}
-dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);width:min(440px,calc(100% - 32px));padding:18px}
-a.linkbtn{font-size:14px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--accent);text-decoration:none}
-#codebox{background:#fff;border-radius:10px;padding:16px;text-align:center;overflow-x:auto}
-#codebox svg{max-width:100%;height:auto}
-#qr img{width:min(260px,100%);height:auto;image-rendering:pixelated}
-#codetxt{text-align:center;font-size:20px;letter-spacing:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#fbar[aria-pressed="true"],#fqr[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
-dialog::backdrop{background:#0008}
-dialog h2{margin:0 0 8px;font-size:20px}
-label{display:block;font-size:14px;margin-top:10px}
-input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
 .row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
-.formbtns{display:flex;gap:8px;margin-top:16px}
-.backup{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
-.backup h2{font-size:16px;margin:0 0 4px;color:var(--fg)}
-#lock{max-width:440px;padding-block-start:48px}
-.wide{width:100%;margin-top:12px;padding:12px}
-#lmsg{min-height:1.5em;font-weight:500;margin-top:14px}
-#codeShow{font-size:21px;font-weight:700;letter-spacing:1px;text-align:center;background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:18px 8px;margin:16px 0 0;user-select:all;-webkit-user-select:all}
-.check{display:flex;align-items:center;gap:10px;font-size:16px;margin-top:18px}.check input{width:22px;height:22px;flex:none}
-input,textarea,select{font-size:16px}
-#tools{display:flex;gap:8px;margin-bottom:14px}#tools input{flex:1;min-width:0;background:var(--card)}#tools select{width:auto;flex:none;max-width:46%;background:var(--card)}
-.withbtn{display:flex;gap:8px}.withbtn input{flex:1;min-width:0}.withbtn button{flex:none}
-#video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:10px}
+.formbtns{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}.formbtns .primary{flex:1}
+.withbtn{display:flex;gap:8px;align-items:end}.withbtn input{flex:1;min-width:0}
+
+/* header */
+main{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#app{padding-bottom:112px}
+header{position:relative;isolation:isolate;color:#fff;padding:18px 0 20px}
+header::before{content:"";position:absolute;z-index:-1;inset:0 50% 0 auto;width:100vw;transform:translateX(50%);background:var(--cobalt)}
+html{overflow-x:clip}
+.bar{display:flex;align-items:center;gap:8px}
+.bar h1{font-size:18px;font-weight:500;margin:0;margin-inline-end:auto}
+.bar button{width:44px;padding:0;background:#ffffff24;border-color:transparent;color:#fff}
+header :focus-visible{outline-color:#fff}
+#summary{margin:14px 0 0;line-height:1.15}
+#summary strong{display:block;font-size:46px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#summary span{display:block;font-size:15px;margin-top:4px;color:#dfe5ff}
+.banner{margin-top:16px;padding:10px 14px;border-radius:10px;background:var(--amber);color:var(--amberfg);font-size:15px;font-weight:500}
+
+/* filters */
+nav{display:flex;margin:18px 0 12px;border-bottom:2px solid var(--line)}
+nav button{flex:1;border:0;border-radius:0;background:none;color:var(--muted);padding:8px 4px;margin-bottom:-2px;border-bottom:3px solid transparent}
+nav button[aria-pressed="true"]{color:var(--fg);border-bottom-color:var(--accent);font-weight:700}
+nav b{font-weight:500;font-variant-numeric:tabular-nums;opacity:.75}
+#tools{display:flex;gap:8px;margin-bottom:18px}
+#tools input,#tools select{margin:0;background:var(--card)}#tools input{flex:1;min-width:0}#tools select{width:auto;flex:none;max-width:46%}
+
+/* tickets */
+#list{display:flex;flex-direction:column;gap:26px}
+.face{--stub:92px;display:flex;min-height:148px;border-radius:16px;background:var(--ink);color:#fff;
+-webkit-mask:radial-gradient(circle 10px at var(--stub) 0,#0000 96%,#000) top/100% 51% no-repeat,radial-gradient(circle 10px at var(--stub) 100%,#0000 96%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 10px at var(--stub) 0,#0000 96%,#000) top/100% 51% no-repeat,radial-gradient(circle 10px at var(--stub) 100%,#0000 96%,#000) bottom/100% 51% no-repeat}
+.info{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 18px 16px}
+.top{font-size:17px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.sum{font-size:34px;font-weight:800;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.info small{font-size:14px;line-height:1.4}
+.left{height:22px;margin-top:auto;translate:0 4px;background:linear-gradient(to left,#fff var(--p),#ffffff4d var(--p));-webkit-mask:var(--bars) right/56px 100%;mask:var(--bars) right/56px 100%}
+.stub{width:var(--stub);flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px 8px;border-inline-start:2px dashed #ffffff80;font-size:14px;line-height:1.3;font-weight:500}
+.stub strong{font-size:34px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.soon .stub{background:var(--amber);color:var(--amberfg);border-color:#37240066}
+.used .face,.expired .face{background:var(--spent)}
+.note{margin:8px 4px 0;font-size:15px;overflow-wrap:anywhere}
+.actions{display:flex;gap:8px;margin-top:10px}
+.ticket>.actions>*{flex:1;padding-inline:8px}
+.ticket>.actions>.moreb{flex:0 0 auto;padding-inline:16px}
+.moreb svg{width:18px;height:18px}.moreb[aria-expanded="true"] svg{rotate:180deg}
+.more{margin-top:10px;padding:14px;border-radius:12px;background:var(--card)}
+.more .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.more .grid>*{padding-inline:8px;font-size:14px;background:none}
+.codeline{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}.codeline bdi{min-width:0;font-variant-numeric:tabular-nums}
+.codeline button,.hist li button{min-height:32px;font-size:13px;padding:2px 10px;margin-inline-start:auto;flex:none}
+details.hist{margin-top:8px;font-size:14px}.hist summary{cursor:pointer;padding:8px 0;font-weight:500}
+.hist ul{list-style:none;margin:0;padding:0}.hist li{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.hist li span{min-width:0;overflow-wrap:anywhere}.hist li .amt{margin-inline-start:auto;flex:none;font-weight:500;font-variant-numeric:tabular-nums}.hist li button{margin:0}
+.grid>:last-child:nth-child(odd):not([hidden]){grid-column:1/-1}
+.empty{text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:16px;padding:44px 24px}
+#add{position:fixed;z-index:2;inset-inline:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:max-content;margin:0 auto;min-height:54px;padding-inline:26px;font-size:17px;background:var(--cobalt);border:2px solid var(--bg);color:#fff}
+
+/* toast sits in the top layer so it is visible above open sheets */
+#msg{position:fixed;inset:auto 16px calc(84px + env(safe-area-inset-bottom,0px));width:fit-content;max-width:min(420px,calc(100% - 32px));margin:0 auto;padding:11px 16px;border:0;border-radius:10px;background:var(--fg);color:var(--bg);font-size:15px;font-weight:500;text-align:center;pointer-events:none}
+#msg:empty{display:none}
+
+/* sheets */
+dialog{border:0;border-radius:20px 20px 0 0;background:var(--card);color:var(--fg);width:100%;max-width:520px;max-height:min(92dvh,100%);margin:auto auto 0;padding:22px 18px calc(20px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#080d28a6}
+dialog h2{margin:0 0 8px;font-size:22px;font-weight:700}
+@media (min-width:600px){dialog{margin:auto;border-radius:20px}}
+@media (prefers-reduced-motion:no-preference){dialog[open]{animation:up .22s cubic-bezier(.2,.8,.3,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}.moreb svg{transition:rotate .18s}}
+#setdlg section+section{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+#setdlg h3{margin:0 0 4px;font-size:16px;font-weight:700}#setdlg p{margin:0}
+#setdlg .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}#setdlg .grid button{background:none;font-size:14px;padding-inline:8px}
+.shead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.shead h2{margin:0}
+#fbar[aria-pressed="true"],#fqr[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--card)}
+#codebox{background:#fff;border-radius:12px;padding:20px 12px;text-align:center;overflow-x:auto}
+#codebox svg{max-width:100%;height:auto;min-height:0}#bc{min-height:96px!important}
+#codetxt{text-align:center;font-size:21px;font-weight:500;letter-spacing:1px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:12px 0}
+#video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:12px}
 #scanmsg{min-height:3em;margin:10px 0 0}
-details.hist{margin-top:6px;font-size:14px;color:var(--muted)}.hist summary{cursor:pointer;padding:4px 0}
-.hist ul{list-style:none;margin:0;padding:0}.hist li{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid var(--line)}
-.hist li span{min-width:0;overflow-wrap:anywhere}.hist li .amt{margin-inline-start:auto;flex:none;color:var(--fg);font-variant-numeric:tabular-nums}
-.hist li button{font-size:12px;padding:1px 8px;flex:none}
-#msg{min-height:1.5em;color:var(--muted);font-size:14px;margin:12px 0 0}
+
+/* lock screen: the ticket from the icon, with the form printed on it */
+#lock{min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-width:440px;display:flex;flex-direction:column;justify-content:center;padding-block:24px}
+.pass{--h:128px;background:var(--card);border-radius:22px;
+-webkit-mask:radial-gradient(circle 15px at 0 var(--h),#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 15px at 100% var(--h),#0000 96%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 15px at 0 var(--h),#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 15px at 100% var(--h),#0000 96%,#000) right/51% 100% no-repeat}
+.phead{height:var(--h);margin:0 26px;display:flex;flex-direction:column;justify-content:center;gap:12px;border-bottom:3px dashed var(--line)}
+.phead b{font-size:28px;font-weight:800;line-height:1}
+.phead i{display:block;height:34px;background:var(--accent);-webkit-mask:var(--bars) right/56px 100%;mask:var(--bars) right/56px 100%}
+.pbody{padding:24px 26px 20px}
+.pbody h1{font-size:21px;font-weight:700;margin:0 0 6px}.pbody p{margin:0}
+.wide{width:100%;margin-top:16px;min-height:52px;font-size:16px}
+.or{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:14px;color:var(--muted)}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+#lmsg{min-height:1.5em;font-weight:500;font-size:15px;margin-top:14px}
+#codeShow{font-size:19px;font-weight:700;letter-spacing:.5px;text-align:center;background:var(--field);border-radius:12px;padding:18px 6px;margin-top:16px!important;user-select:all;-webkit-user-select:all}
+.check{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:400;margin-top:18px}.check input{width:24px;height:24px;min-height:0;margin:0;flex:none}
+.lost{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}.lost button{margin-top:12px}
 </style>
 <main id="lock" hidden>
+ <div class="pass"><div class="phead"><b>התווים שלי</b><i></i></div><div class="pbody">
   <section data-view="newpw">
     <h1 id="npTitle">הגנה בסיסמה</h1>
     <p class="meta" id="npText"></p>
@@ -91,17 +142,18 @@ details.hist{margin-top:6px;font-size:14px;color:var(--muted)}.hist summary{curs
       <input type="text" name="username" autocomplete="username" value="התווים שלי" hidden>
       <label for="np1">סיסמה חדשה (לפחות 6 תווים)<input id="np1" type="password" autocomplete="new-password" minlength="6" required dir="ltr"></label>
       <label for="np2">אותה סיסמה שוב<input id="np2" type="password" autocomplete="new-password" minlength="6" required dir="ltr"></label>
-      <div class="formbtns"><button class="primary" type="submit">שמירת הסיסמה</button><button type="button" id="npSkip">לא עכשיו</button></div>
+      <div class="formbtns"><button class="primary" type="submit">שמירת הסיסמה</button><button type="button" class="link" id="npSkip">לא עכשיו</button></div>
     </form>
   </section>
   <section data-view="login">
-    <h1>התווים שלי</h1>
+    <h1>כניסה</h1>
     <p class="meta" id="lgText"></p>
-    <button class="primary wide" id="lgBio" type="button">כניסה ביומטרית</button>
+    <button class="primary wide" id="lgBio" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17c1-2 1-3 1-5a5 5 0 0 1 10 0c0 3 0 5-1 8M12 12c0 4-.500 6-2 9M4 13v-1a8 8 0 0 1 13-6.200M20 12v3"/></svg>כניסה ביומטרית</button>
+    <div class="or" id="lgOr">או</div>
     <form id="lgForm">
       <input type="text" name="username" autocomplete="username" value="התווים שלי" hidden>
       <label for="lgPw">סיסמה<input id="lgPw" type="password" autocomplete="current-password" required dir="ltr"></label>
-      <div class="formbtns"><button class="primary" type="submit">כניסה</button><button type="button" id="lgForgot">שכחתי סיסמה</button><button type="button" id="lgCancel">ביטול</button></div>
+      <div class="formbtns"><button class="primary" type="submit">כניסה</button><button type="button" class="link" id="lgForgot">שכחתי סיסמה</button><button type="button" class="link" id="lgCancel">ביטול</button></div>
     </form>
   </section>
   <section data-view="recover">
@@ -109,9 +161,9 @@ details.hist{margin-top:6px;font-size:14px;color:var(--muted)}.hist summary{curs
     <p class="meta">הזינו את קוד השחזור שקיבלתם כשהגדרתם את הסיסמה. אחרי האימות תבחרו סיסמה חדשה, והתווים יישארו.</p>
     <form id="rcForm">
       <label for="rcIn">קוד שחזור<input id="rcIn" autocomplete="off" autocapitalize="characters" spellcheck="false" required dir="ltr"></label>
-      <div class="formbtns"><button class="primary" type="submit">אימות</button><button type="button" id="rcBack">חזרה</button></div>
+      <div class="formbtns"><button class="primary" type="submit">אימות</button><button type="button" class="link" id="rcBack">חזרה</button></div>
     </form>
-    <div class="backup"><p>אין לכם גם את קוד השחזור? התווים מוצפנים ואי אפשר לפתוח אותם בלעדיו. אפשר למחוק הכול, להתחיל מחדש ולשחזר מקובץ גיבוי אם שמרתם.</p>
+    <div class="lost"><p>אין לכם גם את קוד השחזור? התווים מוצפנים ואי אפשר לפתוח אותם בלעדיו. אפשר למחוק הכול, להתחיל מחדש ולשחזר מקובץ גיבוי אם שמרתם.</p>
     <button type="button" class="danger" id="wipe">מחיקת כל התווים והתחלה מחדש</button></div>
   </section>
   <section data-view="code">
@@ -123,26 +175,33 @@ details.hist{margin-top:6px;font-size:14px;color:var(--muted)}.hist summary{curs
     <div class="formbtns"><button type="button" class="primary" id="codeDone" disabled>המשך</button></div>
   </section>
   <p id="lmsg" role="status"></p>
+ </div></div>
 </main>
 
 <main id="app" hidden>
-  <header><h1>התווים שלי</h1><button class="primary" id="add" disabled>הוספת תו</button></header>
-  <p id="summary">טוען את התווים…</p>
-  <div id="alert" class="banner" hidden></div>
+  <header><div class="bar"><h1>התווים שלי</h1><button type="button" id="hlock" aria-label="נעילה" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button><button type="button" id="hset" aria-label="הגדרות"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>
+    <p id="summary">טוען את התווים…</p>
+    <div id="alert" class="banner" hidden></div></header>
   <nav>
-    <button data-tab="active" aria-pressed="true">פעילים</button>
-    <button data-tab="used" aria-pressed="false">נוצלו</button>
-    <button data-tab="expired" aria-pressed="false">פג תוקף</button>
+    <button data-tab="active" aria-pressed="true">פעילים <b></b></button>
+    <button data-tab="used" aria-pressed="false">נוצלו <b></b></button>
+    <button data-tab="expired" aria-pressed="false">פג תוקף <b></b></button>
   </nav>
   <div id="tools" hidden><input id="q" type="search" placeholder="חיפוש" aria-label="חיפוש תו לפי שם, הערה או קוד" autocomplete="off">
     <select id="sort" aria-label="מיון"><option value="expiry">תוקף קרוב</option><option value="amount">יתרה גבוהה</option><option value="store">שם החנות</option></select></div>
   <div id="list"></div>
-  <p id="msg" role="status"></p>
-  <section class="backup" id="sec"><h2>כניסה ואבטחה</h2><p id="secText"></p>
-  <div class="actions"><button id="secOn">הגדרת סיסמה</button><button id="secLock">נעילה עכשיו</button><button id="secBio"></button><button id="secPw">שינוי סיסמה</button><button id="secCode">קוד שחזור חדש</button><button id="secOff" class="danger">ביטול הסיסמה</button></div></section>
-  <section class="backup"><h2>גיבוי</h2><p>המידע נשמר רק בדפדפן של המכשיר הזה ולא נשלח לשום שרת. אם תמחקו את נתוני האתר או תחליפו מכשיר, התווים יימחקו, ולכן כדאי לשמור גיבוי מדי פעם. קובץ הגיבוי אינו מוצפן והקודים גלויים בו, אז שמרו אותו במקום פרטי.</p>
-  <div class="actions"><button id="export" disabled>שמירת גיבוי</button><button id="import">שחזור מגיבוי</button><input id="file" type="file" accept=".json,application/json" hidden></div></section>
+  <button type="button" id="add" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>הוספת תו</button>
 </main>
+
+<p id="msg" role="status" popover="manual"></p>
+
+<dialog id="setdlg">
+  <div class="shead"><h2>הגדרות</h2><button type="button" id="setclose">סגירה</button></div>
+  <section id="sec"><h3>כניסה ואבטחה</h3><p class="meta" id="secText"></p>
+    <div class="grid"><button id="secOn">הגדרת סיסמה</button><button id="secBio"></button><button id="secPw">שינוי סיסמה</button><button id="secCode">קוד שחזור חדש</button><button id="secOff" class="danger">ביטול הסיסמה</button><button id="secLock">נעילה עכשיו</button></div></section>
+  <section><h3>גיבוי</h3><p class="meta">התווים נשמרים רק במכשיר הזה. מחיקת נתוני האתר או החלפת מכשיר ימחקו אותם, לכן כדאי לשמור גיבוי מדי פעם. קובץ הגיבוי אינו מוצפן והקודים גלויים בו, אז שמרו אותו במקום פרטי.</p>
+    <div class="grid"><button id="export" disabled>שמירת גיבוי</button><button id="import">שחזור מגיבוי</button><input id="file" type="file" accept=".json,application/json" hidden></div></section>
+</dialog>
 
 <dialog id="dlg">
   <form id="form">
@@ -1819,16 +1878,29 @@ window.__SCAN = (function () {
   const hasNum = x => x !== '' && x != null && !isNaN(Number(x));
   const bal = v => hasNum(v.remaining) ? Number(v.remaining) : (Number(v.amount) || 0);
   const state = v => v.used ? 'used' : daysLeft(v) < 0 ? 'expired' : daysLeft(v) <= (v.remind || 30) ? 'soon' : 'ok';
-  const say = t => $('msg').textContent = t;
+  let sayT = 0;
+  const say = t => {
+    const m = $('msg'); clearTimeout(sayT); m.textContent = t;
+    try { if (m.matches(':popover-open')) m.hidePopover(); if (t) m.showPopover(); } catch {}
+    if (t) sayT = setTimeout(() => say(''), 5000);
+  };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
+  // Each store keeps one ticket colour. All of them hold white text at 4.5:1 or better.
+  const INKS = ['#a62b66', '#0a6b6e', '#b0381f', '#5a3cb3', '#2b6b3c', '#8a5400', '#2b5790', '#8b2f86'];
+  const inkOf = name => {
+    const i = [...$('brand').options].findIndex(o => o.value !== '__other' && o.value === name || (!o.value ? false : o.text === name));
+    let h = i; if (i < 1) { h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; }
+    return INKS[h % INKS.length];
+  };
   const HINTS = [['תו הזהב', 'היתרה מוצגת באפליקציית תו הזהב של שופרסל.'], ['תו פלוס', 'התו מוצג באפליקציית קרפור.'], ['רמי לוי', 'התו הדיגיטלי מגיע בהודעת SMS עם קוד.']];
   function render() {
     const active = items.filter(v => ['ok', 'soon'].includes(state(v)));
     const soon = active.filter(v => state(v) === 'soon');
     const sum = active.reduce((a, v) => a + bal(v), 0);
     const s = $('summary'); s.replaceChildren();
-    s.append(el('b', '', active.length), ' תווים פעילים, בשווי ', el('b', '', money(sum)));
+    s.append(el('strong', '', money(sum)), el('span', '', active.length === 1 ? 'יתרה בתו פעיל אחד' : active.length ? `יתרה ב-${active.length} תווים פעילים` : 'אין תווים פעילים'));
+    document.querySelectorAll('nav button').forEach(b => { const n = items.filter(v => { const x = state(v); return b.dataset.tab === 'active' ? x === 'ok' || x === 'soon' : x === b.dataset.tab; }).length; b.querySelector('b').textContent = n || ''; });
     $('alert').hidden = !soon.length;
     $('alert').textContent = soon.length ? 'עומדים לפוג: ' + soon.sort((a, b) => daysLeft(a) - daysLeft(b)).map(v => v.store + (daysLeft(v) ? ` (בעוד ${daysLeft(v)} ימים)` : ' (היום)')).join(', ') : '';
 
@@ -1850,24 +1922,29 @@ window.__SCAN = (function () {
       return;
     }
     for (const v of shown) {
-      const st = state(v), card = el('article', 'ticket ' + st), stub = el('div', 'stub'), body = el('div', 'body');
-      const d = daysLeft(v);
-      if (st === 'used') stub.append(el('span', '', 'נוצל'));
-      else if (st === 'expired') stub.append(el('span', '', 'פג תוקף'));
-      else if (d === 0) stub.append(el('span', '', 'פג היום'));
-      else stub.append(el('strong', '', d), el('span', '', 'ימים נותרו'));
-      const top = el('div', 'top'); top.append(el('span', '', v.store));
-      if (hasNum(v.remaining)) top.append(el('span', '', money(v.remaining)));
-      else if (hasNum(v.amount)) top.append(el('span', '', money(v.amount)));
-      body.append(top, el('div', 'meta', 'בתוקף עד ' + fmt(v.expiry) + (v.received ? ' · התקבל ' + fmt(v.received) : '')));
-      if (hasNum(v.remaining)) body.append(el('div', 'meta', 'יתרה בתו' + (hasNum(v.amount) ? ' מתוך ' + money(v.amount) : '') + (v.checkedAt ? ' · נבדק ' + fmt(v.checkedAt) : '')));
+      const st = state(v), live = st === 'ok' || st === 'soon', card = el('article', 'ticket ' + st), d = daysLeft(v);
+      const face = el('div', 'face'), info = el('div', 'info'), stub = el('div', 'stub'), more = el('div', 'more');
+      face.style.setProperty('--ink', inkOf(v.store));
+      if (st === 'used') stub.append('נוצל');
+      else if (st === 'expired') stub.append('פג תוקף');
+      else if (d === 0) stub.append('פג היום');
+      else if (d === 1) stub.append('פג מחר');
+      else stub.append(el('strong', '', d), 'ימים');
+      const top = el('div', 'top'); top.append(el('span', '', v.store)); info.append(top);
+      const known = hasNum(v.remaining) || hasNum(v.amount), full = Number(v.amount) || 0;
+      if (known) info.append(el('div', 'sum', money(bal(v))));
+      info.append(el('small', '', (known && full && bal(v) !== full ? 'מתוך ' + money(full) + ', ' : '') + 'בתוקף עד ' + fmt(v.expiry)));
+      // The printed barcode doubles as a gauge: the faded part is what was already spent.
+      const gauge = el('div', 'left'); gauge.setAttribute('aria-hidden', 'true');
+      gauge.style.setProperty('--p', (st === 'used' ? 0 : known && full ? Math.max(0, Math.min(100, bal(v) / full * 100)) : 100) + '%');
+      info.append(gauge); face.append(info, stub); card.append(face);
+      if (v.note) card.append(el('p', 'note', v.note));
       if (v.code) {
-        const c = el('div', 'meta', 'קוד: '), b = el('bdi', '', '••••' + v.code.slice(-3)), t = el('button', '', 'הצגה');
-        t.style.cssText = 'font-size:12px;padding:1px 8px;margin-inline-start:6px';
+        const c = el('div', 'codeline', 'קוד: '), b = el('bdi', '', '••••' + v.code.slice(-3)), t = el('button', '', 'הצגה');
         t.onclick = () => { const hidden = t.textContent === 'הצגה'; b.textContent = hidden ? v.code : '••••' + v.code.slice(-3); t.textContent = hidden ? 'הסתרה' : 'הצגה'; };
-        c.append(b, t); body.append(c);
+        c.append(b, t); more.append(c);
       }
-      if (v.note) body.append(el('div', 'meta', v.note));
+      if (v.received || v.checkedAt) more.append(el('div', 'meta', [v.received && 'התקבל ' + fmt(v.received), v.checkedAt && 'היתרה נבדקה ' + fmt(v.checkedAt)].filter(Boolean).join(', ')));
       const log = Array.isArray(v.history) ? v.history : [];
       if (log.length) {
         const h = el('details', 'hist'), ul = el('ul'), spent = log.reduce((a, e) => a + (e.type === 'pay' ? Number(e.amount) || 0 : 0), 0);
@@ -1885,32 +1962,36 @@ window.__SCAN = (function () {
           }
           ul.append(li);
         });
-        body.append(h);
+        more.append(h);
       }
-      const acts = el('div', 'actions');
-      const btn = (label, fn, cls) => { const b = el('button', cls, label); b.onclick = fn; acts.append(b); };
-      if ((st === 'ok' || st === 'soon') && bal(v) > 0) btn('שילמתי', () => openPay(v), 'primary');
-      btn(v.used ? 'החזרה לפעילים' : 'סימון כנוצל', () => write(v.id, {...v, used: !v.used}));
-      if (st === 'ok' || st === 'soon') {
-        if (v.code) btn('הצגת ברקוד', () => showCode(v));
-        btn('עדכון יתרה', () => openBal(v));
-        const a = el('a', '', 'בדיקה מול החברה'); a.className = 'linkbtn';
+      const acts = el('div', 'actions'), grid = el('div', 'grid');
+      const btn = (to, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; to.append(b); return b; };
+      const useBtn = to => btn(to, v.used ? 'החזרה לפעילים' : 'סימון כנוצל', () => write(v.id, {...v, used: !v.used}));
+      if (live && v.code) btn(acts, 'הצגת ברקוד', () => showCode(v), 'primary');
+      if (live && bal(v) > 0) btn(acts, 'שילמתי', () => openPay(v));
+      if (acts.childElementCount) useBtn(grid); else useBtn(acts);
+      if (live) {
+        btn(grid, 'עדכון יתרה', () => openBal(v));
+        const a = el('a', 'linkbtn', 'בדיקה מול החברה');
         a.href = 'https://www.google.com/search?q=' + encodeURIComponent('בדיקת יתרה ' + v.store); a.target = '_blank'; a.rel = 'noopener noreferrer';
-        acts.append(a);
-        if (v.code) btn('העתקת קוד', async () => {
+        grid.append(a);
+        if (v.code) btn(grid, 'העתקת קוד', async () => {
           try { await navigator.clipboard.writeText(v.code); say('הקוד הועתק. הדביקו אותו באתר או באפליקציה של החברה.'); }
           catch { say('לא הצלחנו להעתיק. לחצו על "הצגה" ובחרו את הקוד ידנית.'); }
         });
         const hint = HINTS.find(h => v.store.includes(h[0]));
-        if (hint) body.append(el('div', 'meta', hint[1]));
+        if (hint) more.append(el('div', 'meta', hint[1]));
+        if (downloads) btn(grid, 'תזכורת ליומן', () => calendar(v));
       }
-      if (downloads && (st === 'ok' || st === 'soon')) btn('תזכורת ליומן', () => calendar(v));
-      btn('עריכה', () => open(v));
-      btn(confirming === v.id ? 'ללחוץ שוב למחיקה' : 'מחיקה', () => {
+      btn(grid, 'עריכה', () => open(v));
+      btn(grid, confirming === v.id ? 'ללחוץ שוב למחיקה' : 'מחיקה', () => {
         if (confirming !== v.id) { confirming = v.id; render(); return; }
         confirming = null; remove(v.id);
       }, 'danger');
-      body.append(acts); card.append(stub, body); list.append(card);
+      const mb = btn(acts, 'עוד', () => { const o = !openMore.has(v.id); o ? openMore.add(v.id) : openMore.delete(v.id); more.hidden = !o; mb.setAttribute('aria-expanded', o); }, 'moreb');
+      mb.insertAdjacentHTML('beforeend', '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+      mb.setAttribute('aria-expanded', openMore.has(v.id)); more.hidden = !openMore.has(v.id);
+      more.append(grid); card.append(acts, more); list.append(card);
     }
   }
 
@@ -2051,7 +2132,7 @@ window.__SCAN = (function () {
   $('fqr').onclick = () => { codeFmt = 'qr'; drawCode(); };
   $('cclose').onclick = () => $('cdlg').close();
   let balFor = null, payFor = null;
-  const openHist = new Set();
+  const openHist = new Set(), openMore = new Set();
   const cents = n => Math.round(Number(n) * 100);
   const logged = (v, entry) => [...(Array.isArray(v.history) ? v.history : []), {...entry, before: v.remaining ?? '', checked: v.checkedAt || '', used: !!v.used}];
   function openPay(v) {
@@ -2161,7 +2242,7 @@ window.__SCAN = (function () {
 
   const lsay = t => $('lmsg').textContent = t;
   function view(name) {
-    $('app').hidden = true; $('lock').hidden = false; lsay('');
+    $('app').hidden = true; $('lock').hidden = false; lsay(''); $('setdlg').close(); document.documentElement.classList.add('locked');
     document.querySelectorAll('#lock [data-view]').forEach(s => s.hidden = s.dataset.view !== name);
     for (const id of ['np1', 'np2', 'lgPw', 'rcIn']) $(id).value = '';
     if (name !== 'code') $('codeShow').textContent = '';
@@ -2169,18 +2250,19 @@ window.__SCAN = (function () {
   }
   function showApp() {
     if (stale && vault) return lock();
-    stale = false; gateNext = null; view(''); $('lock').hidden = true; $('app').hidden = false;
+    stale = false; gateNext = null; view(''); $('lock').hidden = true; $('app').hidden = false; document.documentElement.classList.remove('locked');
     renderSec(); render();
   }
   function showLogin(text) {
     view('login'); $('lgText').textContent = text;
-    $('lgBio').hidden = !vault.bio; $('lgCancel').hidden = !gateNext;
+    $('lgBio').hidden = $('lgOr').hidden = !vault.bio; $('lgCancel').hidden = !gateNext;
   }
   function lock() {
-    raw = dk = null; items = []; stale = false; gateNext = null; editing = codeFor = balFor = payFor = bioPending = null; openHist.clear(); $('q').value = ''; confirming = null;
+    raw = dk = null; items = []; stale = false; gateNext = null; editing = codeFor = balFor = payFor = bioPending = null; openHist.clear(); openMore.clear(); $('q').value = ''; confirming = null;
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     $('form').reset(); $('bform').reset(); $('pform').reset(); $('bc').replaceChildren(); $('qr').replaceChildren();
-    for (const id of ['codetxt', 'ctitle', 'btitle', 'ptitle', 'pbal', 'pafter', 'msg']) $(id).textContent = '';
+    for (const id of ['codetxt', 'ctitle', 'btitle', 'ptitle', 'pbal', 'pafter']) $(id).textContent = '';
+    say('');
     render(); showLogin('הזינו את הסיסמה כדי לראות את התווים.');
   }
   async function readItems(key) {
@@ -2307,12 +2389,14 @@ window.__SCAN = (function () {
     const on = !!vault;
     $('secText').textContent = !canLock ? 'כדי להגדיר סיסמה צריך לפתוח את האפליקציה בכתובת שמתחילה ב-https.'
       : on ? 'התווים מוצפנים במכשיר. האפליקציה ננעלת בכל סגירה ואחרי 5 דקות ברקע.' : 'אין כרגע סיסמה. כל מי שפותח את האפליקציה במכשיר רואה את התווים.';
-    $('secOn').hidden = on || !canLock;
+    $('secOn').hidden = on || !canLock; $('hlock').hidden = !on;
     for (const id of ['secLock', 'secBio', 'secPw', 'secCode', 'secOff']) $(id).hidden = !on;
     $('secBio').textContent = vault?.bio ? 'כיבוי כניסה ביומטרית' : 'הפעלת כניסה ביומטרית';
   }
   $('secOn').onclick = () => startSetup(false);
-  $('secLock').onclick = lock;
+  $('secLock').onclick = $('hlock').onclick = lock;
+  $('hset').onclick = () => $('setdlg').showModal();
+  $('setclose').onclick = () => $('setdlg').close();
   $('secBio').onclick = async () => {
     if (!vault.bio) { $('secBio').disabled = true; await bioOn(); $('secBio').disabled = false; return; }
     const {bio, ...rest} = vault;
