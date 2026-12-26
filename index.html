@@ -72,6 +72,15 @@ input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--lin
 #lmsg{min-height:1.5em;font-weight:500;margin-top:14px}
 #codeShow{font-size:21px;font-weight:700;letter-spacing:1px;text-align:center;background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:18px 8px;margin:16px 0 0;user-select:all;-webkit-user-select:all}
 .check{display:flex;align-items:center;gap:10px;font-size:16px;margin-top:18px}.check input{width:22px;height:22px;flex:none}
+input,textarea,select{font-size:16px}
+#tools{display:flex;gap:8px;margin-bottom:14px}#tools input{flex:1;min-width:0;background:var(--card)}#tools select{width:auto;flex:none;max-width:46%;background:var(--card)}
+.withbtn{display:flex;gap:8px}.withbtn input{flex:1;min-width:0}.withbtn button{flex:none}
+#video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:10px}
+#scanmsg{min-height:3em;margin:10px 0 0}
+details.hist{margin-top:6px;font-size:14px;color:var(--muted)}.hist summary{cursor:pointer;padding:4px 0}
+.hist ul{list-style:none;margin:0;padding:0}.hist li{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid var(--line)}
+.hist li span{min-width:0;overflow-wrap:anywhere}.hist li .amt{margin-inline-start:auto;flex:none;color:var(--fg);font-variant-numeric:tabular-nums}
+.hist li button{font-size:12px;padding:1px 8px;flex:none}
 #msg{min-height:1.5em;color:var(--muted);font-size:14px;margin:12px 0 0}
 </style>
 <main id="lock" hidden>
@@ -125,6 +134,8 @@ input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--lin
     <button data-tab="used" aria-pressed="false">נוצלו</button>
     <button data-tab="expired" aria-pressed="false">פג תוקף</button>
   </nav>
+  <div id="tools" hidden><input id="q" type="search" placeholder="חיפוש" aria-label="חיפוש תו לפי שם, הערה או קוד" autocomplete="off">
+    <select id="sort" aria-label="מיון"><option value="expiry">תוקף קרוב</option><option value="amount">יתרה גבוהה</option><option value="store">שם החנות</option></select></div>
   <div id="list"></div>
   <p id="msg" role="status"></p>
   <section class="backup" id="sec"><h2>כניסה ואבטחה</h2><p id="secText"></p>
@@ -147,7 +158,7 @@ input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--lin
       <label for="received">תאריך קבלה<input id="received" type="date"></label>
       <label for="expiry">בתוקף עד<input id="expiry" type="date" required></label>
     </div>
-    <label for="code">מספר התו / קוד<input id="code" maxlength="120" dir="ltr"></label>
+    <label for="code">מספר התו / קוד<span class="withbtn"><input id="code" maxlength="500" dir="ltr" autocomplete="off"><button type="button" id="scan">סריקה</button></span></label>
     <label for="note">הערות<textarea id="note" rows="2" maxlength="500"></textarea></label>
     <div class="formbtns"><button class="primary" id="save" type="submit">שמירה</button><button type="button" id="cancel">ביטול</button></div>
   </form>
@@ -160,6 +171,26 @@ input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--lin
     <label for="bamt">יתרה נוכחית (₪)<input id="bamt" type="number" min="0" step="0.01" inputmode="decimal" required></label>
     <div class="formbtns"><button class="primary" type="submit">שמירה</button><button type="button" id="bcancel">ביטול</button></div>
   </form>
+</dialog>
+
+<dialog id="pdlg">
+  <form id="pform">
+    <h2 id="ptitle"></h2>
+    <p class="meta" id="pbal"></p>
+    <label for="pamt">כמה שילמתי (₪)<input id="pamt" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+    <label for="pdate">תאריך<input id="pdate" type="date" required></label>
+    <label for="pnote">איפה או על מה (לא חובה)<input id="pnote" maxlength="80"></label>
+    <p class="meta" id="pafter" role="status"></p>
+    <div class="formbtns"><button class="primary" type="submit">שמירה</button><button type="button" id="pall">כל היתרה</button><button type="button" id="pcancel">ביטול</button></div>
+  </form>
+</dialog>
+
+<dialog id="sdlg">
+  <h2>סריקת הקוד</h2>
+  <video id="video" playsinline muted></video>
+  <p class="meta" id="scanmsg" role="status"></p>
+  <div class="formbtns"><button type="button" id="spick">מתמונה או צילום מסך</button><button type="button" id="sclose">ביטול</button></div>
+  <input id="sfile" type="file" accept="image/*" hidden>
 </dialog>
 
 <dialog id="cdlg">
@@ -1447,6 +1478,334 @@ window.__C128=(function(){
 })();
 </script>
 <script>
+// Barcode reader for browsers without BarcodeDetector (iPhone): Code 128, EAN-13/8, UPC-A, Code 39 and QR.
+// Input: ImageData. Output: {text, type:'bar'|'qr'} or null.
+window.__SCAN = (function () {
+  const C128 = "212222,222122,222221,121223,121322,131222,122213,122312,132212,221213,221312,231212,112232,122132,122231,113222,123122,123221,223211,221132,221231,213212,223112,312131,311222,321122,321221,312212,322112,322211,212123,212321,232121,111323,131123,131321,112313,132113,132311,211313,231113,231311,112133,112331,132131,113123,113321,133121,313121,211331,231131,213113,213311,213131,311123,311321,331121,312113,312311,332111,314111,221411,431111,111224,111422,121124,121421,141122,141221,112214,112412,122114,122411,142112,142211,241211,221114,413111,241112,134111,111242,121142,121241,114212,124112,124211,411212,421112,421211,212141,214121,412121,111143,111341,131141,114113,114311,411113,411311,113141,114131,311141,411131,211412,211214,211232".split(',').map(s => [...s].map(Number));
+  const EAN = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112'].map(s => [...s].map(Number));
+  const EANALL = [...EAN, ...EAN.map(p => [...p].reverse())];
+  const PARITY = ['000000', '001011', '001101', '001110', '010011', '011001', '011100', '010101', '010110', '011010'];
+  const A39 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%*';
+  const P39 = [0x34, 0x121, 0x61, 0x160, 0x31, 0x130, 0x70, 0x25, 0x124, 0x64, 0x109, 0x49, 0x148, 0x19, 0x118, 0x58, 0xD, 0x10C, 0x4C, 0x1C, 0x103, 0x43, 0x142, 0x13, 0x112, 0x52, 0x7, 0x106, 0x46, 0x16, 0x181, 0xC1, 0x1C0, 0x91, 0x190, 0xD0, 0x85, 0x184, 0xC4, 0xA8, 0xA2, 0x8A, 0x2A, 0x94];
+
+  // Runs of one scan line, light first, with sub-pixel edges against a local threshold.
+  function runs(line) {
+    const n = line.length, B = 16, nb = Math.ceil(n / B), lo = new Float32Array(nb).fill(255), hi = new Float32Array(nb);
+    for (let i = 0; i < n; i++) { const b = i >> 4, v = line[i]; if (v < lo[b]) lo[b] = v; if (v > hi[b]) hi[b] = v; }
+    const th = new Float32Array(nb), R = 3;
+    for (let b = 0; b < nb; b++) {
+      let l = 255, h = 0;
+      for (let k = Math.max(0, b - R); k <= Math.min(nb - 1, b + R); k++) { if (lo[k] < l) l = lo[k]; if (hi[k] > h) h = hi[k]; }
+      th[b] = h - l < 30 ? (l > 110 ? 0 : 256) : (l + h) / 2;
+    }
+    const out = []; let dark = false, last = 0;
+    for (let i = 0; i < n; i++) {
+      const t = th[i >> 4], d = line[i] < t;
+      if (d !== dark) {
+        let p = i;
+        if (i > 0) { const a = line[i - 1], c = line[i]; if (a !== c) { const f = (a - t) / (a - c); if (f > 0 && f < 1) p = i - 1 + f; } }
+        p = Math.max(p, last); out.push(p - last); last = p; dark = d;
+      }
+    }
+    out.push(n - last); if (dark) out.push(0);
+    return out;
+  }
+  function err(r, i, pat, tot) {
+    let sum = 0; for (let k = 0; k < pat.length; k++) sum += r[i + k];
+    const m = sum / tot; if (!(m > 0.6)) return 9;
+    let e = 0; for (let k = 0; k < pat.length; k++) { const d = Math.abs(r[i + k] / m - pat[k]); if (d > 0.75) return 9; e += d; }
+    return e / tot;
+  }
+  function best(r, i, pats, tot, max) {
+    let b = -1, be = max; for (let k = 0; k < pats.length; k++) { const e = err(r, i, pats[k], tot); if (e < be) { be = e; b = k; } } return b;
+  }
+  const width = (r, i, n) => { let s = 0; for (let k = 0; k < n; k++) s += r[i + k]; return s; };
+
+  function code128(r) {
+    for (let i = 1; i + 19 <= r.length; i += 2) {
+      let s = -1, be = 0.2; for (let k = 103; k < 106; k++) { const e = err(r, i, C128[k], 11); if (e < be) { be = e; s = k; } }
+      if (s < 0 || r[i - 1] < width(r, i, 6) / 11 * 5) continue;
+      const w0 = width(r, i, 6), v = [s]; let p = i + 6, end = false;
+      while (p + 6 < r.length) {
+        const w = width(r, p, 6); if (Math.abs(w - w0) > w0 * 0.3) break;
+        if (p + 7 <= r.length && err(r, p, [2, 3, 3, 1, 1, 1, 2], 13) < 0.2) { end = r[p + 7] === undefined || r[p + 7] > w0 / 11 * 4; break; }
+        const c = best(r, p, C128, 11, 0.25); if (c < 0 || c > 102) break;
+        v.push(c); p += 6;
+      }
+      if (!end || v.length < 3) continue;
+      const chk = v.pop(); let sum = v[0]; for (let k = 1; k < v.length; k++) sum += v[k] * k;
+      if (sum % 103 !== chk) continue;
+      let set = 'ABC'[s - 103], t = '', shift = false;
+      for (let k = 1; k < v.length; k++) {
+        const c = v[k]; let cur = set; if (shift) { cur = set === 'A' ? 'B' : 'A'; shift = false; }
+        if (cur === 'C') { if (c < 100) t += String(c).padStart(2, '0'); else if (c === 100) set = 'B'; else if (c === 101) set = 'A'; else if (k > 1) t += '\x1d'; }
+        else if (c < 64) t += String.fromCharCode(c + 32);
+        else if (c < 96) t += String.fromCharCode(cur === 'A' ? c - 64 : c + 32);
+        else if (c === 98) shift = true; else if (c === 99) set = 'C';
+        else if (c === 100 && cur === 'A') set = 'B'; else if (c === 101 && cur === 'B') set = 'A';
+        else if (c === 102 && k > 1) t += '\x1d';
+      }
+      if (t) return t;
+    }
+    return null;
+  }
+  const eanSum = d => { let s = 0; for (let k = d.length - 2, w = 3; k >= 0; k--, w = 4 - w) s += d[k] * w; return (10 - s % 10) % 10 === d[d.length - 1]; };
+  function ean(r) {
+    for (let i = 1; i + 43 <= r.length; i += 2) {
+      if (err(r, i, [1, 1, 1], 3) > 0.25) continue;
+      for (const half of [6, 4]) {
+        const need = 3 + half * 8 + 5 + 3; if (i + need > r.length) continue;
+        const tot = half * 14 + 11, m = width(r, i, need) / tot; if (r[i - 1] < m * 5) continue;
+        if (Math.abs(width(r, i, 3) / 3 / m - 1) > 0.4) continue;
+        let p = i + 3, d = [], par = '', bad = false;
+        for (let k = 0; k < half && !bad; k++, p += 4) { const c = best(r, p, EANALL, 7, 0.22); if (c < 0) bad = true; else { d.push(c % 10); par += c > 9 ? '1' : '0'; } }
+        if (bad || err(r, p, [1, 1, 1, 1, 1], 5) > 0.3) continue; p += 5;
+        for (let k = 0; k < half && !bad; k++, p += 4) { const c = best(r, p, EAN, 7, 0.22); if (c < 0) bad = true; else d.push(c); }
+        if (bad || err(r, p, [1, 1, 1], 3) > 0.3) continue;
+        if (r[p + 3] !== undefined && r[p + 3] < m * 4) continue;
+        if (half === 6) { const f = PARITY.indexOf(par); if (f < 0) continue; d.unshift(f); } else if (par !== '0000') continue;
+        if (!eanSum(d)) continue;
+        return half === 6 && d[0] === 0 ? d.slice(1).join('') : d.join('');
+      }
+    }
+    return null;
+  }
+  function code39(r) {
+    const ch = i => {
+      const w = r.slice(i, i + 9), s = [...w].sort((a, b) => a - b); if (w.length < 9 || !(s[0] > 0.6)) return '';
+      if (s[6] < s[5] * 1.4 || s[5] > s[0] * 2.2 || s[8] > s[6] * 1.8) return '';
+      const t = (s[5] + s[6]) / 2; let b = 0; for (const x of w) b = b << 1 | (x > t ? 1 : 0);
+      const k = P39.indexOf(b); return k < 0 ? '' : A39[k];
+    };
+    for (let i = 1; i + 29 <= r.length; i += 2) {
+      if (ch(i) !== '*') continue;
+      const w0 = width(r, i, 9); if (r[i - 1] < w0 * 0.3) continue;
+      let t = '', p = i + 10;
+      for (; p + 9 <= r.length; p += 10) { if (Math.abs(width(r, p, 9) - w0) > w0 * 0.25 || r[p - 1] > w0 * 0.4) { t = ''; break; } const c = ch(p); if (!c) { t = ''; break; } if (c === '*') break; t += c; }
+      if (t.length >= 4 && p + 9 <= r.length && (r[p + 9] === undefined || r[p + 9] > w0 * 0.25)) return t;
+    }
+    return null;
+  }
+  function linear(g, w, h) {
+    // A value counts only when two separate scan lines agree on it (three for Code 39, which has no check digit).
+    const votes = new Map();
+    const tryLine = line => {
+      const f = runs(line); if (f.length < 25) return null;
+      const b = [...f]; if (b.length % 2 === 0) b.push(0); b.reverse();
+      for (const r of [f, b]) for (const [fn, need] of [[code128, 2], [ean, 2], [code39, 3]]) {
+        const t = fn(r); if (!t) continue;
+        const k = need + t, c = (votes.get(k) || 0) + 1; votes.set(k, c); if (c >= need) return t;
+      }
+      return null;
+    };
+    const N = 48;
+    for (let pass = 0; pass < 2; pass++) {
+      const len = pass ? h : w, across = pass ? w : h, line = new Float32Array(len);
+      for (let q = 0; q < N; q++) {
+        const o = Math.round(across * (0.5 + (q % 2 ? 1 : -1) * Math.ceil(q / 2) / (N + 2)));
+        if (o < 1 || o >= across - 1) continue;
+        for (let i = 0; i < len; i++) line[i] = pass ? (g[i * w + o - 1] + g[i * w + o] + g[i * w + o + 1]) / 3 : (g[(o - 1) * w + i] + g[o * w + i] + g[(o + 1) * w + i]) / 3;
+        const t = tryLine(line); if (t) return t;
+      }
+    }
+    return null;
+  }
+
+  // ---- QR ----
+  const M = __m, QM = M.QRMath;
+  function binarize(g, w, h, mode) {
+    const out = new Uint8Array(w * h);
+    if (mode === 0) {
+      const hist = new Uint32Array(256); for (let i = 0; i < g.length; i++) hist[g[i] | 0]++;
+      let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+      let wb = 0, sb = 0, bv = -1, t = 128;
+      for (let i = 0; i < 256; i++) { wb += hist[i]; if (!wb) continue; const wf = g.length - wb; if (!wf) break; sb += i * hist[i]; const d = sb / wb - (sum - sb) / wf, v = wb * wf * d * d; if (v > bv) { bv = v; t = i; } }
+      for (let i = 0; i < g.length; i++) out[i] = g[i] <= t ? 1 : 0;
+      return out;
+    }
+    const I = new Float64Array((w + 1) * (h + 1)), R = Math.round(Math.max(w, h) / 14);
+    for (let y = 0; y < h; y++) { let s = 0; for (let x = 0; x < w; x++) { s += g[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + s; } }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+      const m = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      out[y * w + x] = g[y * w + x] < m - 4 ? 1 : 0;
+    }
+    return out;
+  }
+  const ratio = c => { const t = c[0] + c[1] + c[2] + c[3] + c[4]; if (t < 7) return 0; const m = t / 7, v = m * 0.6; return Math.abs(c[0] - m) < v && Math.abs(c[1] - m) < v && Math.abs(c[2] - 3 * m) < 3 * v && Math.abs(c[3] - m) < v && Math.abs(c[4] - m) < v ? m : 0; };
+  function cross(b, w, h, x, y, dx, dy) {
+    const at = k => { const X = x + dx * k, Y = y + dy * k; return X < 0 || Y < 0 || X >= w || Y >= h ? -1 : b[Y * w + X]; };
+    if (at(0) !== 1) return null;
+    const c = [0, 0, 1, 0, 0]; let k = -1, j = 1;
+    while (at(k) === 1) { c[2]++; k--; } const s2 = k; while (at(k) === 0) { c[1]++; k--; } while (at(k) === 1) { c[0]++; k--; }
+    while (at(j) === 1) { c[2]++; j++; } const e2 = j; while (at(j) === 0) { c[3]++; j++; } while (at(j) === 1) { c[4]++; j++; }
+    const m = ratio(c); return m ? {o: (s2 + e2) / 2, m} : null;
+  }
+  function finders(b, w, h) {
+    const found = [], step = h > 700 ? 2 : 1;
+    for (let y = 0; y < h; y += step) {
+      const c = [0, 0, 0, 0, 0]; let cur = 0;
+      for (let x = 0; x <= w; x++) {
+        const v = x < w ? b[y * w + x] : 1 - cur;
+        if (v === cur) { c[4]++; continue; }
+        if (cur === 1 && ratio(c)) {
+          const cx = Math.round(x - c[4] - c[3] - c[2] / 2 - 0.5), V = cross(b, w, h, cx, y, 0, 1);
+          if (V) {
+            const cy = Math.round(y + V.o), H = cross(b, w, h, cx, cy, 1, 0);
+            if (H && Math.max(H.m, V.m) < 2 * Math.min(H.m, V.m)) {
+              const X = cx + H.o, Y = y + V.o, m = (H.m + V.m) / 2;
+              const f = found.find(q => Math.hypot(q.x - X, q.y - Y) < 2.5 * m);
+              if (f) { const n = f.n; f.x = (f.x * n + X) / (n + 1); f.y = (f.y * n + Y) / (n + 1); f.m = (f.m * n + m) / (n + 1); f.n++; }
+              else found.push({x: X, y: Y, m, n: 1});
+            }
+          }
+        }
+        c.shift(); c.push(1); cur = v;
+      }
+    }
+    return found.sort((a, b) => b.n - a.n).slice(0, 9);
+  }
+  function triples(f) {
+    const out = [];
+    for (let i = 0; i < f.length; i++) for (let j = i + 1; j < f.length; j++) for (let k = j + 1; k < f.length; k++) {
+      const t = [f[i], f[j], f[k]], D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const ms = t.map(q => q.m); if (Math.max(...ms) > 1.9 * Math.min(...ms)) continue;
+      const d = [D(t[1], t[2]), D(t[0], t[2]), D(t[0], t[1])], c = d.indexOf(Math.max(...d));
+      const A = t[c]; let B = t[(c + 1) % 3], C = t[(c + 2) % 3];
+      const a = D(A, B), e = D(A, C), hy = d[c]; if (Math.min(a, e) < 10 * Math.min(...ms)) continue;
+      const s = Math.abs(a - e) / Math.max(a, e) + Math.abs(hy * hy / (a * a + e * e) - 1); if (s > 0.9) continue;
+      if ((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) < 0) [B, C] = [C, B];
+      out.push({A, B, C, s: s - Math.min(A.n, B.n, C.n) * 0.002});
+    }
+    return out.sort((a, b) => a.s - b.s).slice(0, 5);
+  }
+  function homography(src, dst) {
+    const a = [];
+    src.forEach(([x, y], i) => { const [u, v] = dst[i]; a.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]); });
+    for (let i = 0; i < 8; i++) {
+      let p = i; for (let r = i + 1; r < 8; r++) if (Math.abs(a[r][i]) > Math.abs(a[p][i])) p = r;
+      [a[i], a[p]] = [a[p], a[i]]; if (Math.abs(a[i][i]) < 1e-9) return null;
+      for (let r = 0; r < 8; r++) if (r !== i) { const f = a[r][i] / a[i][i]; for (let c = i; c < 9; c++) a[r][c] -= f * a[i][c]; }
+    }
+    const q = a.map((r, i) => r[8] / r[i]);
+    return (x, y) => { const z = q[6] * x + q[7] * y + 1; return [(q[0] * x + q[1] * y + q[2]) / z, (q[3] * x + q[4] * y + q[5]) / z]; };
+  }
+  const mul = (a, b) => a && b ? QM.gexp(QM.glog(a) + QM.glog(b)) : 0, inv = a => QM.gexp(255 - QM.glog(a));
+  const evalAt = (p, x) => { let r = 0; for (let i = p.length - 1; i >= 0; i--) r = mul(r, x) ^ p[i]; return r; };
+  function correct(cw, ec) { // Reed-Solomon, in place
+    const n = cw.length, S = []; let bad = false;
+    for (let i = 0; i < ec; i++) { let s = 0; const x = QM.gexp(i); for (const c of cw) s = mul(s, x) ^ c; S.push(s); if (s) bad = true; }
+    if (!bad) return true;
+    let C = [1], B = [1], L = 0, m = 1, b = 1;
+    for (let k = 0; k < ec; k++) {
+      let d = S[k]; for (let i = 1; i <= L; i++) d ^= mul(C[i] || 0, S[k - i]);
+      if (!d) { m++; continue; }
+      const T = C.slice(), f = mul(d, inv(b)); for (let i = 0; i < B.length; i++) C[i + m] = (C[i + m] || 0) ^ mul(f, B[i]);
+      for (let i = 0; i < C.length; i++) C[i] ||= 0;
+      if (2 * L <= k) { L = k + 1 - L; B = T; b = d; m = 1; } else m++;
+    }
+    if (L > ec >> 1) return false;
+    const O = []; for (let i = 0; i < ec; i++) { let v = 0; for (let j = 0; j <= Math.min(i, L); j++) v ^= mul(C[j] || 0, S[i - j]); O.push(v); }
+    const D = []; for (let i = 1; i < C.length; i += 2) { D[i - 1] = C[i]; } for (let i = 0; i < D.length; i++) D[i] ||= 0;
+    let roots = 0;
+    for (let i = 0; i < n; i++) {
+      const xi = QM.gexp((255 - i) % 255); if (evalAt(C, xi)) continue;
+      const den = evalAt(D, xi); if (!den) return false;
+      roots++; cw[n - 1 - i] ^= mul(QM.gexp(i), mul(evalAt(O, xi), inv(den)));
+    }
+    if (roots !== L) return false;
+    for (let i = 0; i < ec; i++) { let s = 0; const x = QM.gexp(i); for (const c of cw) s = mul(s, x) ^ c; if (s) return false; }
+    return true;
+  }
+  function readMatrix(bit, dim) {
+    const ver = (dim - 17) / 4; let f1 = 0, f2 = 0;
+    for (let i = 14; i >= 0; i--) {
+      const a = i < 6 ? [i, 8] : i < 8 ? [i + 1, 8] : [dim - 15 + i, 8], b = i < 8 ? [8, dim - i - 1] : i < 9 ? [8, 7] : [8, 14 - i];
+      f1 = f1 << 1 | bit(...a); f2 = f2 << 1 | bit(...b);
+    }
+    let bd = 4, fmt = -1; const pop = x => { let c = 0; while (x) { c += x & 1; x >>= 1; } return c; };
+    for (let d = 0; d < 32; d++) { const v = M.QRUtil.getBCHTypeInfo(d), e = Math.min(pop(v ^ f1), pop(v ^ f2)); if (e < bd) { bd = e; fmt = d; } }
+    if (fmt < 0) return null;
+    const ecl = fmt >> 3, mask = fmt & 7, q = new M.index(ver, ecl);
+    q.moduleCount = dim; q.modules = Array.from({length: dim}, () => new Array(dim).fill(null));
+    q.setupPositionProbePattern(0, 0); q.setupPositionProbePattern(dim - 7, 0); q.setupPositionProbePattern(0, dim - 7);
+    q.setupPositionAdjustPattern(); q.setupTimingPattern(); q.setupTypeInfo(true, mask); if (ver >= 7) q.setupTypeNumber(true);
+    const bytes = []; let cur = 0, n = 0, up = true;
+    for (let col = dim - 1; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (let k = 0; k < dim; k++) { const row = up ? dim - 1 - k : k; for (let c = 0; c < 2; c++) if (q.modules[row][col - c] === null) { cur = cur << 1 | (bit(row, col - c) ^ (M.QRUtil.getMask(mask, row, col - c) ? 1 : 0)); if (++n === 8) { bytes.push(cur); cur = n = 0; } } }
+      up = !up;
+    }
+    const bl = M.QRRSBlock.getRSBlocks(ver, ecl).map(b => ({d: b.dataCount, e: b.totalCount - b.dataCount, w: []})); let p = 0;
+    for (let i = 0; i < Math.max(...bl.map(b => b.d)); i++) for (const b of bl) if (i < b.d) b.w.push(bytes[p++]);
+    for (let i = 0; i < bl[0].e; i++) for (const b of bl) b.w.push(bytes[p++]);
+    const data = []; for (const b of bl) { if (!correct(b.w, b.e)) return null; data.push(...b.w.slice(0, b.d)); }
+    return parse(data, ver);
+  }
+  function parse(data, ver) {
+    let p = 0; const total = data.length * 8, get = n => { let v = 0; if (p + n > total) throw 0; while (n--) { v = v << 1 | (data[p >> 3] >> (7 - (p & 7)) & 1); p++; } return v; };
+    const AN = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:', z = ver < 10 ? 0 : ver < 27 ? 1 : 2, out = []; const push = s => { for (const c of s) out.push(c.charCodeAt(0)); };
+    try {
+      while (total - p >= 4) {
+        const mode = get(4); if (!mode) break;
+        if (mode === 7) { const a = get(8); if (a & 128) get(a & 64 ? 16 : 8); }
+        else if (mode === 5) {} else if (mode === 9) get(8); else if (mode === 3) get(16);
+        else if (mode === 1) { let n = get([10, 12, 14][z]); while (n > 0) { const k = Math.min(3, n), v = get([0, 4, 7, 10][k]); push(String(v).padStart(k, '0')); n -= k; } }
+        else if (mode === 2) { let n = get([9, 11, 13][z]); while (n > 1) { const v = get(11); push(AN[v / 45 | 0] + AN[v % 45]); n -= 2; } if (n) push(AN[get(6)]); }
+        else if (mode === 4) { let n = get([8, 16, 16][z]); while (n--) out.push(get(8)); }
+        else return null;
+      }
+    } catch { return null; }
+    const u = new Uint8Array(out); let t;
+    try { t = new TextDecoder('utf-8', {fatal: true}).decode(u); } catch { t = new TextDecoder('windows-1255').decode(u); }
+    return t || null;
+  }
+  function qr(g, w, h) {
+    for (const mode of [1, 0]) {
+      const b = binarize(g, w, h, mode);
+      const px = (x, y) => { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= w || y >= h ? 0 : b[y * w + x]; };
+      for (const {A, B, C} of triples(finders(b, w, h))) {
+        const ab = Math.hypot(B.x - A.x, B.y - A.y), ac = Math.hypot(C.x - A.x, C.y - A.y);
+        // Module size along each side; a tilted finder pattern looks wider on a straight scan line.
+        const tilt = (P, Q) => { const c = Math.abs(P.x - Q.x), s = Math.abs(P.y - Q.y); return Math.max(c, s) / Math.hypot(c, s); };
+        const est = (ab / ((A.m + B.m) / 2 * tilt(A, B)) + ac / ((A.m + C.m) / 2 * tilt(A, C))) / 2 + 7, base = Math.round((est - 17) / 4), tried = new Set();
+        for (const dv of [0, -1, 1, -2, 2]) {
+          const ver = base + dv; if (ver < 1 || ver > 40 || tried.has(ver)) continue; tried.add(ver);
+          const dim = 17 + 4 * ver, s = dim - 7, ux = [(B.x - A.x) / s, (B.y - A.y) / s], uy = [(C.x - A.x) / s, (C.y - A.y) / s];
+          const src = [[3.5, 3.5], [dim - 3.5, 3.5], [3.5, dim - 3.5]], dst = [[A.x, A.y], [B.x, B.y], [C.x, C.y]], tries = [];
+          if (ver > 1) {
+            const ex = A.x + (ux[0] + uy[0]) * (s - 3), ey = A.y + (ux[1] + uy[1]) * (s - 3), R = Math.min(12, Math.max(4, dim * 0.16)); let top = 0, hits = [];
+            for (let i = -R; i <= R; i += 0.34) for (let j = -R; j <= R; j += 0.34) {
+              const x = ex + ux[0] * i + uy[0] * j, y = ey + ux[1] * i + uy[1] * j; let sc = 0;
+              for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) { const d = Math.max(Math.abs(a), Math.abs(c)) !== 1 ? 1 : 0; if (px(x + ux[0] * a + uy[0] * c, y + ux[1] * a + uy[1] * c) === d) sc++; }
+              if (sc > top) { top = sc; hits = []; } if (sc === top) hits.push([x, y, i * i + j * j]);
+            }
+            if (top >= 21) {
+              hits.sort((a, c) => a[2] - c[2]); const seen = [], mm = Math.hypot(...ux) * 1.2;
+              for (const t of hits) { if (seen.length > 2) break; if (seen.some(q => Math.hypot(q[0] - t[0], q[1] - t[1]) < mm * 1.5)) continue; const near = hits.filter(q => Math.hypot(q[0] - t[0], q[1] - t[1]) < mm); seen.push(t); tries.push([[dim - 6.5, dim - 6.5], [near.reduce((a, q) => a + q[0], 0) / near.length, near.reduce((a, q) => a + q[1], 0) / near.length]]); }
+            }
+          }
+          tries.push([[dim - 3.5, dim - 3.5], [B.x + C.x - A.x, B.y + C.y - A.y]]);
+          // Version 1 has no alignment pattern: try small perspective corrections of the fourth corner.
+          if (ver === 1) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (i || j) tries.push([[dim - 3.5, dim - 3.5], [B.x + C.x - A.x + (ux[0] * i + uy[0] * j) * 0.8, B.y + C.y - A.y + (ux[1] * i + uy[1] * j) * 0.8]]);
+          for (const [a, d] of tries) {
+            const H = homography([...src, a], [...dst, d]); if (!H) continue;
+            const t = readMatrix((r, c) => px(...H(c + 0.5, r + 0.5)), dim); if (t) return t;
+          }
+        }
+      }
+    }
+    return null;
+  }
+  return function (img) {
+    const {data, width: w, height: h} = img, g = new Float32Array(w * h);
+    for (let i = 0, j = 0; i < g.length; i++, j += 4) { const a = data[j + 3] / 255; g[i] = (data[j] * 0.3 + data[j + 1] * 0.59 + data[j + 2] * 0.11) * a + 255 * (1 - a); }
+    let t = linear(g, w, h); if (t) return {text: t, type: 'bar'};
+    t = qr(g, w, h); return t ? {text: t, type: 'qr'} : null;
+  };
+})();
+</script>
+<script>
 (async () => {
   const $ = id => document.getElementById(id);
   let items = [], tab = 'active', editing = null, confirming = null, store = null, downloads = null;
@@ -1473,9 +1832,19 @@ window.__C128=(function(){
     $('alert').hidden = !soon.length;
     $('alert').textContent = soon.length ? 'עומדים לפוג: ' + soon.sort((a, b) => daysLeft(a) - daysLeft(b)).map(v => v.store + (daysLeft(v) ? ` (בעוד ${daysLeft(v)} ימים)` : ' (היום)')).join(', ') : '';
 
-    const shown = items.filter(v => tab === 'active' ? ['ok', 'soon'].includes(state(v)) : state(v) === tab)
-      .sort((a, b) => String(a.expiry).localeCompare(String(b.expiry)));
+    $('tools').hidden = !items.length;
+    const inTab = v => tab === 'active' ? ['ok', 'soon'].includes(state(v)) : state(v) === tab;
+    const norm = t => String(t ?? '').toLowerCase().replace(/["'׳״]/g, '');
+    const words = norm($('q').value).split(/\s+/).filter(Boolean);
+    const found = items.filter(v => { const t = norm([v.store, v.note, v.code].join(' ')); return words.every(w => t.includes(w)); });
+    const byExpiry = (a, b) => String(a.expiry).localeCompare(String(b.expiry));
+    const order = {expiry: byExpiry, amount: (a, b) => bal(b) - bal(a) || byExpiry(a, b), store: (a, b) => a.store.localeCompare(b.store, 'he') || byExpiry(a, b)}[$('sort').value] || byExpiry;
+    const shown = found.filter(inTab).sort(order);
     const list = $('list'); list.replaceChildren();
+    if (!shown.length && words.length) {
+      list.append(el('div', 'empty', 'לא נמצאו כאן תווים מתאימים.' + (found.length ? ` יש ${found.length} בלשוניות אחרות.` : '')));
+      return;
+    }
     if (!shown.length) {
       list.append(el('div', 'empty', tab === 'active' ? 'אין כאן תווים עדיין. לחצו על "הוספת תו" כדי להתחיל.' : tab === 'used' ? 'תווים שתסמנו כנוצלו יופיעו כאן.' : 'אין תווים שפג תוקפם.'));
       return;
@@ -1499,8 +1868,28 @@ window.__C128=(function(){
         c.append(b, t); body.append(c);
       }
       if (v.note) body.append(el('div', 'meta', v.note));
+      const log = Array.isArray(v.history) ? v.history : [];
+      if (log.length) {
+        const h = el('details', 'hist'), ul = el('ul'), spent = log.reduce((a, e) => a + (e.type === 'pay' ? Number(e.amount) || 0 : 0), 0);
+        h.open = openHist.has(v.id); h.ontoggle = () => h.open ? openHist.add(v.id) : openHist.delete(v.id);
+        h.append(el('summary', '', 'היסטוריית שימוש' + (spent ? ' · שולמו ' + money(spent) : '')), ul);
+        [...log].reverse().forEach((e, i) => {
+          const li = el('li');
+          li.append(el('span', '', fmt(e.date) + ' · ' + (e.type === 'pay' ? e.note || 'תשלום' : 'עדכון יתרה')),
+            el('span', 'amt', e.type === 'pay' ? money(e.amount) : hasNum(e.after) ? 'יתרה ' + money(e.after) : 'ללא יתרה'));
+          // Only the latest entry can be undone, and only while the balance is still the one it produced.
+          if (!i && String(e.after) === String(v.remaining ?? '')) {
+            const u = el('button', '', 'ביטול'); u.setAttribute('aria-label', 'ביטול הרישום האחרון');
+            u.onclick = async () => { if (await write(v.id, {...v, remaining: e.before, checkedAt: e.checked || '', used: !!e.used, history: log.slice(0, -1)})) say('הרישום בוטל והיתרה חזרה לקדמותה.'); };
+            li.append(u);
+          }
+          ul.append(li);
+        });
+        body.append(h);
+      }
       const acts = el('div', 'actions');
       const btn = (label, fn, cls) => { const b = el('button', cls, label); b.onclick = fn; acts.append(b); };
+      if ((st === 'ok' || st === 'soon') && bal(v) > 0) btn('שילמתי', () => openPay(v), 'primary');
       btn(v.used ? 'החזרה לפעילים' : 'סימון כנוצל', () => write(v.id, {...v, used: !v.used}));
       if (st === 'ok' || st === 'soon') {
         if (v.code) btn('הצגת ברקוד', () => showCode(v));
@@ -1554,6 +1943,7 @@ window.__C128=(function(){
     $('ftitle').textContent = v ? 'עריכת תו' : 'תו חדש';
     for (const k of ['store', 'amount', 'remaining', 'received', 'expiry', 'code', 'note']) if (v) $(k).value = v[k] ?? '';
     if (v) $('remind').value = v.remind || 30;
+    codeType = v?.codeType || '';
     const b = $('brand');
     b.value = v ? v.store : '';
     if (v && b.value !== v.store) b.value = '__other';
@@ -1566,6 +1956,75 @@ window.__C128=(function(){
     if (!other) $('store').value = $('brand').value;
     else if (!keep) $('store').value = '';
   }
+  // Scanning: the phone's own detector when there is one, otherwise the built-in reader. Frames never leave the device.
+  let codeType = '', stream = null, scanRun = 0, detector;
+  const FORMATS = ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'codabar', 'qr_code'];
+  async function detect(src, w, h, sizes) {
+    if (detector === undefined) {
+      detector = null;
+      try { const f = (await BarcodeDetector.getSupportedFormats()).filter(x => FORMATS.includes(x)); if (f.includes('qr_code') && f.includes('code_128')) detector = new BarcodeDetector({formats: f}); } catch {}
+    }
+    if (detector) try { const [d] = await detector.detect(src); if (d?.rawValue) return {text: d.rawValue, type: d.format === 'qr_code' ? 'qr' : 'bar'}; if (stream) return null; } catch { detector = null; }
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true}), done = new Set();
+    for (const max of sizes) {
+      const k = Math.min(1, max / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
+      if (done.has(W)) continue; done.add(W);
+      cv.width = W; cv.height = H; cx.drawImage(src, 0, 0, W, H);
+      const hit = window.__SCAN(cx.getImageData(0, 0, W, H)); if (hit) return hit;
+    }
+    return null;
+  }
+  function scanned(hit) {
+    $('sdlg').close(); $('code').value = hit.text.trim(); codeType = hit.type; $('code').focus();
+    navigator.vibrate?.(60); say('הקוד נסרק. בדקו שהוא תואם למה שכתוב על התו.');
+  }
+  function stopCam() { scanRun++; stream?.getTracks().forEach(t => t.stop()); stream = null; $('video').srcObject = null; }
+  async function startCam() {
+    stopCam(); const run = scanRun, live = () => run === scanRun && $('sdlg').open;
+    $('video').hidden = false; $('scanmsg').textContent = 'פותח מצלמה…';
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw 0;
+      const st = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: 'environment', width: {ideal: 1280}, height: {ideal: 720}}});
+      if (!live()) { st.getTracks().forEach(t => t.stop()); return; }
+      stream = st; $('video').srcObject = st; await $('video').play();
+    } catch (e) {
+      if (!live()) return;
+      stopCam(); $('video').hidden = true;
+      $('scanmsg').textContent = e?.name === 'NotAllowedError' ? 'אין הרשאה למצלמה. אפשר לאשר אותה בהגדרות הדפדפן, או לבחור תמונה של התו.' : 'לא הצלחנו לפתוח מצלמה. אפשר לבחור תמונה של התו.';
+      return;
+    }
+    $('scanmsg').textContent = 'כוונו את המצלמה לברקוד או ל-QR, במרחק של כ-15 ס"מ ובאור טוב.';
+    while (live()) {
+      const v = $('video');
+      if (v.videoWidth) { let hit = null; try { hit = await detect(v, v.videoWidth, v.videoHeight, [1280]); } catch {} if (!live()) return; if (hit) { scanned(hit); return; } }
+      await new Promise(f => setTimeout(f, 120));
+    }
+  }
+  $('code').oninput = () => { codeType = ''; };
+  $('scan').onclick = () => { $('sdlg').showModal(); startCam(); };
+  $('sclose').onclick = () => $('sdlg').close();
+  $('sdlg').onclose = stopCam;
+  $('spick').onclick = () => $('sfile').click();
+  $('sfile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    stopCam(); const run = scanRun; $('video').hidden = true; $('scanmsg').textContent = 'מחפש קוד בתמונה…';
+    const url = URL.createObjectURL(f);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const hit = await detect(img, img.naturalWidth, img.naturalHeight, [1400, 2400, 800]);
+      if (run !== scanRun || !$('sdlg').open) return;
+      if (hit) scanned(hit); else $('scanmsg').textContent = 'לא נמצא קוד בתמונה. נסו תמונה חדה יותר, או חתכו אותה סביב הקוד.';
+    } catch { if (run === scanRun) $('scanmsg').textContent = 'לא הצלחנו לפתוח את התמונה.'; }
+    finally { URL.revokeObjectURL(url); }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!$('sdlg').open) return;
+    if (document.hidden) { if (stream) { stopCam(); $('sdlg').dataset.resume = '1'; } }
+    else if ($('sdlg').dataset.resume) { delete $('sdlg').dataset.resume; if ($('sfile').files.length === 0) startCam(); }
+  });
+  $('q').oninput = () => { confirming = null; render(); };
+  try { const o = localStorage.getItem('vouchers-sort'); if (['expiry', 'amount', 'store'].includes(o)) $('sort').value = o; } catch {}
+  $('sort').onchange = () => { try { localStorage.setItem('vouchers-sort', $('sort').value); } catch {} render(); };
   $('brand').onchange = () => syncBrand(false);
   let codeFmt = 'bar', codeFor = null;
   function drawCode() {
@@ -1587,17 +2046,42 @@ window.__C128=(function(){
       }
     } catch { $('codebox').hidden = true; $('codetxt').textContent = code + (codeFmt === 'bar' ? ' (אי אפשר ליצור ברקוד מהקוד הזה, נסו QR)' : ' (אי אפשר ליצור QR מהקוד הזה)'); }
   }
-  function showCode(v) { codeFor = v; $('ctitle').textContent = v.store; drawCode(); $('cdlg').showModal(); }
+  function showCode(v) { codeFor = v; codeFmt = v.codeType === 'qr' ? 'qr' : 'bar'; $('ctitle').textContent = v.store; drawCode(); $('cdlg').showModal(); }
   $('fbar').onclick = () => { codeFmt = 'bar'; drawCode(); };
   $('fqr').onclick = () => { codeFmt = 'qr'; drawCode(); };
   $('cclose').onclick = () => $('cdlg').close();
-  let balFor = null;
+  let balFor = null, payFor = null;
+  const openHist = new Set();
+  const cents = n => Math.round(Number(n) * 100);
+  const logged = (v, entry) => [...(Array.isArray(v.history) ? v.history : []), {...entry, before: v.remaining ?? '', checked: v.checkedAt || '', used: !!v.used}];
+  function openPay(v) {
+    payFor = v; $('pform').reset(); $('ptitle').textContent = 'שילמתי עם ' + v.store;
+    $('pbal').textContent = 'יתרה לפני התשלום: ' + money(bal(v)); $('pdate').value = $('pdate').max = localDate();
+    payHint(); $('pdlg').showModal();
+  }
+  function payHint() {
+    const left = cents(bal(payFor)) - cents($('pamt').value || 0);
+    $('pamt').setCustomValidity(left < 0 ? 'הסכום גבוה מהיתרה בתו' : '');
+    $('pafter').textContent = !$('pamt').value ? '' : left < 0 ? 'הסכום גבוה מהיתרה בתו.' : left ? 'יישאר בתו: ' + money(left / 100) : 'התו ינוצל עד הסוף ויעבור ללשונית "נוצלו".';
+  }
+  $('pamt').oninput = payHint;
+  $('pall').onclick = () => { $('pamt').value = bal(payFor); payHint(); };
+  $('pcancel').onclick = () => $('pdlg').close();
+  $('pform').onsubmit = async e => {
+    e.preventDefault();
+    const v = payFor, paid = cents($('pamt').value), after = (cents(bal(v)) - paid) / 100;
+    if (!(paid > 0) || after < 0) return;
+    const entry = {type: 'pay', date: $('pdate').value, amount: paid / 100, note: $('pnote').value.trim(), after}, b = e.submitter; if (b) b.disabled = true;
+    if (await write(v.id, {...v, remaining: after, used: after === 0, history: logged(v, entry)})) { $('pdlg').close(); say(after ? 'התשלום נרשם. נשארו בתו ' + money(after) + '.' : 'התשלום נרשם והתו נוצל במלואו.'); }
+    else $('pafter').textContent = 'השמירה נכשלה. נסו שוב.';
+    if (b) b.disabled = false;
+  };
   function openBal(v) { balFor = v; $('btitle').textContent = 'יתרה: ' + v.store; $('bamt').value = hasNum(v.remaining) ? v.remaining : (v.amount ?? ''); $('bdlg').showModal(); }
   $('bcancel').onclick = () => $('bdlg').close();
   $('bform').onsubmit = async e => {
     e.preventDefault();
     const n = Number($('bamt').value);
-    if (await write(balFor.id, {...balFor, remaining: n, checkedAt: localDate(), used: n === 0 ? true : balFor.used})) $('bdlg').close();
+    if (await write(balFor.id, {...balFor, remaining: n, checkedAt: localDate(), used: n === 0 ? true : balFor.used, history: n === bal(balFor) ? balFor.history || [] : logged(balFor, {type: 'set', date: localDate(), after: n})})) $('bdlg').close();
   };
   $('add').onclick = () => open(null);
   $('cancel').onclick = () => $('dlg').close();
@@ -1608,12 +2092,16 @@ window.__C128=(function(){
     for (const k of ['store', 'received', 'expiry', 'code', 'note']) v[k] = $(k).value.trim();
     v.amount = $('amount').value === '' ? '' : Number($('amount').value);
     const rem = $('remaining').value === '' ? '' : Number($('remaining').value);
-    if (rem !== (hasNum(v.remaining) ? Number(v.remaining) : '')) v.checkedAt = localDate();
+    if (rem !== (hasNum(v.remaining) ? Number(v.remaining) : '')) {
+      if (editing) v.history = logged(v, {type: 'set', date: localDate(), after: rem});
+      v.checkedAt = localDate();
+    }
     v.remaining = rem;
     v.remind = Number($('remind').value);
+    v.codeType = v.code ? codeType : '';
     const id = editing?.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     $('save').disabled = true;
-    if (await write(id, v)) { $('dlg').close(); if (!v.used) setTab(daysLeft(v) < 0 ? 'expired' : 'active'); }
+    if (await write(id, v)) { $('dlg').close(); $('q').value = ''; if (v.used) render(); else setTab(daysLeft(v) < 0 ? 'expired' : 'active'); }
     else alertInForm();
     $('save').disabled = false;
   };
@@ -1689,10 +2177,10 @@ window.__C128=(function(){
     $('lgBio').hidden = !vault.bio; $('lgCancel').hidden = !gateNext;
   }
   function lock() {
-    raw = dk = null; items = []; stale = false; gateNext = null; editing = codeFor = balFor = bioPending = null; confirming = null;
+    raw = dk = null; items = []; stale = false; gateNext = null; editing = codeFor = balFor = payFor = bioPending = null; openHist.clear(); $('q').value = ''; confirming = null;
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
-    $('form').reset(); $('bform').reset(); $('bc').replaceChildren(); $('qr').replaceChildren();
-    for (const id of ['codetxt', 'ctitle', 'btitle', 'msg']) $(id).textContent = '';
+    $('form').reset(); $('bform').reset(); $('pform').reset(); $('bc').replaceChildren(); $('qr').replaceChildren();
+    for (const id of ['codetxt', 'ctitle', 'btitle', 'ptitle', 'pbal', 'pafter', 'msg']) $(id).textContent = '';
     render(); showLogin('הזינו את הסיסמה כדי לראות את התווים.');
   }
   async function readItems(key) {
