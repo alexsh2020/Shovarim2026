@@ -118,6 +118,10 @@ dialog h2{margin:0 0 8px;font-size:22px;font-weight:700}
 #video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:12px}
 #scanmsg{min-height:3em;margin:10px 0 0}
 
+#blast{margin:12px 0 0;padding:4px 14px;border-radius:10px;background:var(--field);font-size:14px}#blast div{display:flex;justify-content:space-between;gap:12px;padding:8px 0}#blast div+div{border-top:1px solid var(--line)}#blast dt{font-weight:500}#blast dd{margin:0;color:var(--muted);font-variant-numeric:tabular-nums}
+ol.steps{margin:12px 0 0;padding-inline-start:22px}ol.steps li{margin-bottom:6px}
+#setdlg .grid+.meta{margin-top:18px}
+
 /* lock screen: the ticket from the icon, with the form printed on it */
 #lock{min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-width:440px;display:flex;flex-direction:column;justify-content:center;padding-block:24px}
 .pass{--h:128px;background:var(--card);border-radius:22px;
@@ -200,8 +204,31 @@ dialog h2{margin:0 0 8px;font-size:22px;font-weight:700}
   <div class="shead"><h2>הגדרות</h2><button type="button" id="setclose">סגירה</button></div>
   <section id="sec"><h3>כניסה ואבטחה</h3><p class="meta" id="secText"></p>
     <div class="grid"><button id="secOn">הגדרת סיסמה</button><button id="secBio"></button><button id="secPw">שינוי סיסמה</button><button id="secCode">קוד שחזור חדש</button><button id="secOff" class="danger">ביטול הסיסמה</button><button id="secLock">נעילה עכשיו</button></div></section>
-  <section><h3>גיבוי</h3><p class="meta">התווים נשמרים רק במכשיר הזה. מחיקת נתוני האתר או החלפת מכשיר ימחקו אותם, לכן כדאי לשמור גיבוי מדי פעם. קובץ הגיבוי אינו מוצפן והקודים גלויים בו, אז שמרו אותו במקום פרטי.</p>
-    <div class="grid"><button id="export" disabled>שמירת גיבוי</button><button id="import">שחזור מגיבוי</button><input id="file" type="file" accept=".json,application/json" hidden></div></section>
+  <section><h3>גיבוי</h3>
+    <p class="meta">התווים נשמרים רק במכשיר הזה. מחיקת נתוני האתר או החלפת מכשיר ימחקו אותם, לכן כדאי לגבות אחרי כל שינוי.</p>
+    <dl id="blast" aria-label="הגיבוי האחרון"></dl>
+    <p class="meta" style="margin-top:12px"><b>לענן, בקובץ מוצפן.</b> <span id="cloudText"></span></p>
+    <div class="grid"><button type="button" id="toDrive">גיבוי ל-Drive</button><button type="button" id="toIcloud">גיבוי ל-iCloud</button></div>
+    <p class="meta"><b>במכשיר, בלי הצפנה.</b> הקודים והקישורים גלויים בקובץ, אז השאירו אותו במקום פרטי.</p>
+    <div class="grid"><button id="export" disabled>שמירת גיבוי</button><button id="import">שחזור מגיבוי</button><input id="file" type="file" accept=".json,.txt,application/json,text/plain" hidden></div></section>
+</dialog>
+
+<dialog id="xdlg">
+  <h2 id="xtitle"></h2>
+  <p class="meta">הקובץ מוצפן ומוכן. הוא נפתח רק עם סיסמת האפליקציה או קוד השחזור שבתוקף היום, גם אם תחליפו אותם בהמשך.</p>
+  <ol class="steps" id="xsteps"></ol>
+  <p class="meta" id="xmsg" role="status"></p>
+  <div class="formbtns"><button type="button" class="primary" id="xgo"></button><button type="button" id="xclose">סגירה</button></div>
+</dialog>
+
+<dialog id="odlg">
+  <form id="oform">
+    <h2>שחזור מגיבוי מוצפן</h2>
+    <p class="meta" id="oinfo"></p>
+    <label for="opw">סיסמה או קוד שחזור<input id="opw" type="password" autocomplete="off" required dir="ltr"></label>
+    <p class="meta" id="omsg" role="status"></p>
+    <div class="formbtns"><button class="primary" type="submit">שחזור</button><button type="button" id="oclose">ביטול</button></div>
+  </form>
 </dialog>
 
 <dialog id="dlg">
@@ -2226,7 +2253,8 @@ window.__SCAN = (function () {
   // ---- storage and lock ----
   // Without a password: plain JSON in KEY. With one: vouchers are AES-GCM encrypted in DATA with a random key,
   // and VAULT holds that key wrapped separately by the password, the recovery code and (optionally) a passkey.
-  const KEY = 'vouchers-local', VAULT = 'vouchers-vault', DATA = 'vouchers-data', SKIP = 'vouchers-nolock';
+  const KEY = 'vouchers-local', VAULT = 'vouchers-vault', DATA = 'vouchers-data', SKIP = 'vouchers-nolock', LASTB = 'vouchers-lastbackup';
+  let sealed = null, cloudReady = false;
   const ITER = 600000, AUTOLOCK = 5 * 60e3;
   let vault = null, raw = null, dk = null, stale = false, hiddenAt = 0, gateNext = null, bioPending = null;
   const canLock = !!(window.isSecureContext && window.crypto?.subtle);
@@ -2367,7 +2395,7 @@ window.__SCAN = (function () {
   const WIPE = $('wipe').textContent; let wipeArmed = false;
   $('wipe').onclick = () => {
     if (!wipeArmed) { wipeArmed = true; $('wipe').textContent = 'ללחוץ שוב למחיקה סופית של כל התווים'; return; }
-    for (const k of [VAULT, DATA, KEY, SKIP]) localStorage.removeItem(k);
+    for (const k of [VAULT, DATA, KEY, SKIP, LASTB]) localStorage.removeItem(k);
     location.reload();
   };
   $('codeOk').onchange = () => $('codeDone').disabled = !$('codeOk').checked;
@@ -2415,6 +2443,7 @@ window.__SCAN = (function () {
   };
 
   function renderSec() {
+    if (cloudReady) renderCloud();
     const on = !!vault;
     $('secText').textContent = !canLock ? 'כדי להגדיר סיסמה צריך לפתוח את האפליקציה בכתובת שמתחילה ב-https.'
       : on ? 'התווים מוצפנים במכשיר. האפליקציה ננעלת בכל סגירה ואחרי 5 דקות ברקע.' : 'אין כרגע סיסמה. כל מי שפותח את האפליקציה במכשיר רואה את התווים.';
@@ -2475,23 +2504,108 @@ window.__SCAN = (function () {
   if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {} }
   window.claude?.use?.('downloads').then(d => { downloads = d; $('export').disabled = !d; render(); }).catch(() => {});
   $('export').onclick = async () => {
-    try { await downloads.save({filename: 'vouchers-backup.json', data: JSON.stringify(items, null, 1)}); say('הגיבוי נשמר. שמרו אותו במקום בטוח.'); }
+    try { await downloads.save({filename: `vouchers-backup-${localDate()}.json`, data: JSON.stringify(items, null, 1)}); backedUp('device'); say('הגיבוי נשמר. שמרו אותו במקום בטוח.'); }
     catch (e) { if (e.code !== 'declined') say('לא ניתן לשמור גיבוי כאן.'); }
   };
   $('import').onclick = () => $('file').click();
   $('file').onchange = async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
-    try {
-      const data = JSON.parse(await f.text());
-      const ok = Array.isArray(data) ? data.filter(v => v && typeof v.id === 'string' && typeof v.store === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.expiry)) : [];
-      if (!ok.length) throw 0;
-      for (const v of ok) if (v.code != null) v.code = String(v.code);
-      const ids = new Set(ok.map(v => v.id));
-      try { await commit(list => [...list.filter(v => !ids.has(v.id)), ...ok]); } catch { say('השחזור נכשל: לא ניתן לשמור במכשיר הזה.'); return; }
-      say('שוחזרו ' + ok.length + ' תווים.');
-    } catch { say('הקובץ לא נראה כמו גיבוי תקין.'); }
+    let data; try { data = JSON.parse(await f.text()); } catch { say('הקובץ לא נראה כמו גיבוי תקין.'); return; }
+    if (data?.app === 'vouchers' && data.enc === 1) {
+      if (!canLock) { say('כדי לפתוח גיבוי מוצפן צריך כתובת שמתחילה ב-https.'); return; }
+      sealed = data; $('oform').reset(); $('omsg').textContent = '';
+      $('oinfo').textContent = (/^\d{4}-\d{2}-\d{2}$/.test(data.date) ? 'הגיבוי נוצר ב-' + fmt(data.date) + '. ' : '') + 'הזינו את הסיסמה או את קוד השחזור שהיו בתוקף באותו יום.';
+      $('odlg').showModal(); return;
+    }
+    await restore(data);
   };
+  async function restore(data) {
+    const ok = Array.isArray(data) ? data.filter(v => v && typeof v.id === 'string' && typeof v.store === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.expiry)) : [];
+    if (!ok.length) { say('הקובץ לא נראה כמו גיבוי תקין.'); return false; }
+    for (const v of ok) if (v.code != null) v.code = String(v.code);
+    const ids = new Set(ok.map(v => v.id));
+    try { await commit(list => [...list.filter(v => !ids.has(v.id)), ...ok]); } catch { say('השחזור נכשל: לא ניתן לשמור במכשיר הזה.'); return false; }
+    say('שוחזרו ' + ok.length + ' תווים.'); return true;
+  }
+
+  // ---- encrypted backup for cloud drives ----
+  // Same envelope as the device: vouchers under a random key, and that key wrapped by the password and by the recovery code.
+  async function openSealed(file, secret) {
+    let key;
+    for (const [w, t] of [[file.keys.pw, secret], [file.keys.rec, cleanCode(secret)]]) {
+      if (!(w.iter > 0 && w.iter <= 5e6)) throw new Error('file');
+      try { key = await unwrap(t, w); break; } catch {}
+    }
+    if (!key) return null;
+    return JSON.parse(dec(await unseal(await aes(key), file.data)));
+  }
+  $('oform').onsubmit = e => {
+    e.preventDefault(); const secret = $('opw').value, file = sealed; $('omsg').textContent = 'פותח…';
+    busy(e.target, async () => {
+      let data; try { data = await openSealed(file, secret); } catch { $('omsg').textContent = 'הקובץ פגום ואי אפשר לפתוח אותו.'; return; }
+      if (sealed !== file) return;
+      if (!data) { $('omsg').textContent = 'הסיסמה או הקוד לא מתאימים לגיבוי הזה.'; return; }
+      if (await restore(data)) { $('odlg').close(); $('setdlg').close(); } else $('omsg').textContent = 'השחזור נכשל. נסו שוב.';
+    });
+  };
+  $('oclose').onclick = () => $('odlg').close();
+  $('odlg').onclose = () => { sealed = null; $('oform').reset(); };
+
+  const CLOUDS = {
+    drive: {name: 'Google Drive', steps: ['לחצו על "בחירת יעד".', 'בחרו Drive. אם הוא לא מופיע, התקינו את אפליקציית Google Drive.', 'בחרו תיקייה ואשרו את ההעלאה.']},
+    icloud: {name: 'iCloud', steps: ['לחצו על "בחירת יעד".', 'בחרו "שמירה בקבצים". האפשרות קיימת באייפון ובאייפד.', 'בחרו iCloud Drive ושמרו.']}
+  };
+  let outFile = null, outTo = '';
+  const canShare = f => { try { return !!navigator.share && !!navigator.canShare?.({files: [f]}); } catch { return false; } };
+  async function toCloud(to) {
+    if (!vault) {
+      if (canLock) { startSetup(false); lsay('כדי ליצור גיבוי מוצפן צריך קודם להגדיר סיסמה.'); } else say('כדי ליצור גיבוי מוצפן צריך כתובת שמתחילה ב-https.');
+      return;
+    }
+    if (!items.length) { say('אין עדיין תווים לגיבוי.'); return; }
+    try {
+      const date = localDate(), {pw, rec} = vault;
+      const text = JSON.stringify({app: 'vouchers', enc: 1, date, keys: {pw, rec}, data: await seal(dk, enc(JSON.stringify(items)))});
+      if (!dk) return;
+      // .txt because Android's share menu refuses .json files
+      outFile = new File([text], `vouchers-encrypted-${date}.txt`, {type: 'text/plain'}); outTo = to;
+    } catch { say('יצירת הגיבוי נכשלה. נסו שוב.'); return; }
+    const c = CLOUDS[to], share = canShare(outFile);
+    $('xtitle').textContent = 'גיבוי ל-' + c.name; $('xmsg').textContent = '';
+    $('xsteps').replaceChildren(...(share ? c.steps : ['לחצו על "הורדת הקובץ". בדפדפן הזה אין תפריט שיתוף לקבצים.', `העלו את הקובץ ל-${c.name} בעצמכם.`]).map(t => el('li', '', t)));
+    $('xgo').textContent = share ? 'בחירת יעד' : 'הורדת הקובץ';
+    $('xdlg').showModal();
+  }
+  $('toDrive').onclick = () => toCloud('drive');
+  $('toIcloud').onclick = () => toCloud('icloud');
+  $('xclose').onclick = () => $('xdlg').close();
+  $('xdlg').onclose = () => { outFile = null; };
+  $('xgo').onclick = async () => {
+    const f = outFile, to = outTo; if (!f) return;
+    if (canShare(f)) {
+      try { await navigator.share({files: [f]}); }
+      catch (e) { $('xmsg').textContent = e?.name === 'AbortError' ? 'השיתוף בוטל, והקובץ לא נשלח.' : 'תפריט השיתוף לא נפתח. נסו שוב.'; return; }
+    } else {
+      try { await downloads.save({filename: f.name, data: await f.text()}); } catch { $('xmsg').textContent = 'לא ניתן לשמור את הקובץ כאן.'; return; }
+    }
+    backedUp(to); $('xdlg').close(); say(`הקובץ יצא מהאפליקציה. ודאו שהוא מופיע ב-${CLOUDS[to].name}.`);
+  };
+  function renderCloud() {
+    const l = readJSON(LASTB) || {};
+    const when = x => { // older versions kept a date only
+      if (/^\d{4}-\d{2}-\d{2}$/.test(x)) return fmt(x);
+      const d = new Date(x || NaN), p = n => String(n).padStart(2, '0');
+      return isNaN(d) ? 'עוד לא בוצע' : `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} בשעה ${p(d.getHours())}:${p(d.getMinutes())}`;
+    };
+    $('blast').replaceChildren(...[['device', 'במכשיר'], ['drive', 'Google Drive'], ['icloud', 'iCloud']].map(([k, t]) => { const row = el('div'); row.append(el('dt', '', t), el('dd', '', when(l[k]))); return row; }));
+    $('cloudText').textContent = vault ? '' : 'צריך קודם להגדיר סיסמה.';
+  }
+  function backedUp(to) {
+    try { localStorage.setItem(LASTB, JSON.stringify({...readJSON(LASTB), [to]: new Date().toISOString()})); } catch {}
+    renderCloud();
+  }
+  renderCloud(); cloudReady = true;
 })();
 </script>
 
