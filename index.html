@@ -32,6 +32,7 @@ svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-widt
 button,a.linkbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 16px;font-size:15px;font-weight:500;text-decoration:none;touch-action:manipulation}
 button:active,a.linkbtn:active{transform:translateY(1px)}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+a.linkbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
 button.danger{color:var(--bad)}
 button.link{border-color:transparent;background:none;color:var(--accent);padding-inline:8px}
 button:disabled{opacity:.5;cursor:default}
@@ -218,6 +219,8 @@ dialog h2{margin:0 0 8px;font-size:22px;font-weight:700}
       <label for="expiry">בתוקף עד<input id="expiry" type="date" required></label>
     </div>
     <label for="code">מספר התו / קוד<span class="withbtn"><input id="code" maxlength="500" dir="ltr" autocomplete="off"><button type="button" id="scan">סריקה</button></span></label>
+    <label for="link">או קישור לשובר<input id="link" type="text" inputmode="url" maxlength="2000" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></label>
+    <p class="meta" id="linkmsg" role="status"></p>
     <label for="note">הערות<textarea id="note" rows="2" maxlength="500"></textarea></label>
     <div class="formbtns"><button class="primary" id="save" type="submit">שמירה</button><button type="button" id="cancel">ביטול</button></div>
   </form>
@@ -1893,6 +1896,13 @@ window.__SCAN = (function () {
     let h = i; if (i < 1) { h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; }
     return INKS[h % INKS.length];
   };
+  // Only web addresses are ever stored or opened. Accepts a whole pasted message and takes the link out of it.
+  function toLink(text) {
+    const t = String(text ?? '').trim(); if (!t) return '';
+    let m = t.match(/https?:\/\/[^\s<>"'\u0590-\u05ff]+/i)?.[0].replace(/[.,;:!?)\]]+$/, '');
+    if (!m && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}([/?#]\S*)?$/i.test(t)) m = 'https://' + t;
+    try { const u = new URL(m); return /^https?:$/.test(u.protocol) && !u.username && u.hostname.includes('.') ? u.href : ''; } catch { return ''; }
+  }
   const HINTS = [['תו הזהב', 'היתרה מוצגת באפליקציית תו הזהב של שופרסל.'], ['תו פלוס', 'התו מוצג באפליקציית קרפור.'], ['רמי לוי', 'התו הדיגיטלי מגיע בהודעת SMS עם קוד.']];
   function render() {
     const active = items.filter(v => ['ok', 'soon'].includes(state(v)));
@@ -1908,7 +1918,7 @@ window.__SCAN = (function () {
     const inTab = v => tab === 'active' ? ['ok', 'soon'].includes(state(v)) : state(v) === tab;
     const norm = t => String(t ?? '').toLowerCase().replace(/["'׳״]/g, '');
     const words = norm($('q').value).split(/\s+/).filter(Boolean);
-    const found = items.filter(v => { const t = norm([v.store, v.note, v.code].join(' ')); return words.every(w => t.includes(w)); });
+    const found = items.filter(v => { const t = norm([v.store, v.note, v.code, v.link].join(' ')); return words.every(w => t.includes(w)); });
     const byExpiry = (a, b) => String(a.expiry).localeCompare(String(b.expiry));
     const order = {expiry: byExpiry, amount: (a, b) => bal(b) - bal(a) || byExpiry(a, b), store: (a, b) => a.store.localeCompare(b.store, 'he') || byExpiry(a, b)}[$('sort').value] || byExpiry;
     const shown = found.filter(inTab).sort(order);
@@ -1931,6 +1941,7 @@ window.__SCAN = (function () {
       else if (d === 1) stub.append('פג מחר');
       else stub.append(el('strong', '', d), 'ימים');
       const top = el('div', 'top'); top.append(el('span', '', v.store)); info.append(top);
+      const link = toLink(v.link), openLink = cls => { const a = el('a', 'linkbtn ' + cls, 'פתיחת השובר'); a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
       const known = hasNum(v.remaining) || hasNum(v.amount), full = Number(v.amount) || 0;
       if (known) info.append(el('div', 'sum', money(bal(v))));
       info.append(el('small', '', (known && full && bal(v) !== full ? 'מתוך ' + money(full) + ', ' : '') + 'בתוקף עד ' + fmt(v.expiry)));
@@ -1943,6 +1954,11 @@ window.__SCAN = (function () {
         const c = el('div', 'codeline', 'קוד: '), b = el('bdi', '', '••••' + v.code.slice(-3)), t = el('button', '', 'הצגה');
         t.onclick = () => { const hidden = t.textContent === 'הצגה'; b.textContent = hidden ? v.code : '••••' + v.code.slice(-3); t.textContent = hidden ? 'הסתרה' : 'הצגה'; };
         c.append(b, t); more.append(c);
+      }
+      if (link) {
+        const c = el('div', 'codeline', 'קישור: '), t = el('button', '', 'העתקה');
+        t.onclick = async () => { try { await navigator.clipboard.writeText(link); say('הקישור הועתק.'); } catch { say('לא הצלחנו להעתיק. אפשר להעתיק את הקישור מתוך "עריכה".'); } };
+        c.append(el('bdi', '', new URL(link).hostname), t); more.append(c);
       }
       if (v.received || v.checkedAt) more.append(el('div', 'meta', [v.received && 'התקבל ' + fmt(v.received), v.checkedAt && 'היתרה נבדקה ' + fmt(v.checkedAt)].filter(Boolean).join(', ')));
       const log = Array.isArray(v.history) ? v.history : [];
@@ -1968,8 +1984,10 @@ window.__SCAN = (function () {
       const btn = (to, label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; to.append(b); return b; };
       const useBtn = to => btn(to, v.used ? 'החזרה לפעילים' : 'סימון כנוצל', () => write(v.id, {...v, used: !v.used}));
       if (live && v.code) btn(acts, 'הצגת ברקוד', () => showCode(v), 'primary');
+      else if (live && link) acts.append(openLink('primary'));
       if (live && bal(v) > 0) btn(acts, 'שילמתי', () => openPay(v));
       if (acts.childElementCount) useBtn(grid); else useBtn(acts);
+      if (link && (v.code || !live)) grid.append(openLink(''));
       if (live) {
         btn(grid, 'עדכון יתרה', () => openBal(v));
         const a = el('a', 'linkbtn', 'בדיקה מול החברה');
@@ -2022,9 +2040,9 @@ window.__SCAN = (function () {
   function open(v) {
     editing = v; $('form').reset();
     $('ftitle').textContent = v ? 'עריכת תו' : 'תו חדש';
-    for (const k of ['store', 'amount', 'remaining', 'received', 'expiry', 'code', 'note']) if (v) $(k).value = v[k] ?? '';
+    for (const k of ['store', 'amount', 'remaining', 'received', 'expiry', 'code', 'link', 'note']) if (v) $(k).value = v[k] ?? '';
     if (v) $('remind').value = v.remind || 30;
-    codeType = v?.codeType || '';
+    codeType = v?.codeType || ''; checkLink();
     const b = $('brand');
     b.value = v ? v.store : '';
     if (v && b.value !== v.store) b.value = '__other';
@@ -2081,6 +2099,16 @@ window.__SCAN = (function () {
       await new Promise(f => setTimeout(f, 120));
     }
   }
+  function checkLink() {
+    const raw = $('link').value.trim(), link = toLink(raw);
+    $('link').setCustomValidity(raw && !link ? 'הקישור לא תקין. הדביקו כתובת שמתחילה ב-https://' : '');
+    $('linkmsg').textContent = !raw ? '' : link ? 'ייפתח באתר ' + new URL(link).hostname : 'הקישור עדיין לא תקין.';
+  }
+  $('link').oninput = checkLink;
+  $('link').onpaste = e => { // a full SMS has line breaks that the field would swallow
+    const link = toLink(e.clipboardData?.getData('text')); if (!link) return;
+    e.preventDefault(); $('link').value = link; checkLink();
+  };
   $('code').oninput = () => { codeType = ''; };
   $('scan').onclick = () => { $('sdlg').showModal(); startCam(); };
   $('sclose').onclick = () => $('sdlg').close();
@@ -2180,6 +2208,7 @@ window.__SCAN = (function () {
     v.remaining = rem;
     v.remind = Number($('remind').value);
     v.codeType = v.code ? codeType : '';
+    v.link = toLink($('link').value);
     const id = editing?.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     $('save').disabled = true;
     if (await write(id, v)) { $('dlg').close(); $('q').value = ''; if (v.used) render(); else setTab(daysLeft(v) < 0 ? 'expired' : 'active'); }
